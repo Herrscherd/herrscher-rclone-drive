@@ -400,3 +400,49 @@ func TestTheToolReportsTheVersionOfRclone(t *testing.T) {
 		t.Fatalf("tool without rclone = %+v, %v, want the command that did not run", found, err)
 	}
 }
+
+func readClosed(t *testing.T, drive *remote, path string) error {
+	t.Helper()
+	output, err := read(t.Context(), drive, pathCall(t, "gdrive", path, CopyBytes))
+	if err != nil {
+		return err
+	}
+	_, err = io.ReadAll(output.Stream)
+	return errors.Join(err, output.Stream.Close())
+}
+
+func TestAWaitingRemovalStopsNewReads(t *testing.T) {
+	fake := fakerclone.Install(t)
+	dir := t.TempDir()
+	fake.Put(t, "gdrive", "a.md", "x")
+	hold := fake.HoldReads(t)
+	drive := browserDrive(t, dir, "gdrive")
+	first := make(chan error, 1)
+	go func() { first <- readClosed(t, drive, "a.md") }()
+	waitHold(t, hold)
+	removed := make(chan error, 1)
+	go func() { removed <- NewRclone(dir).DeleteRemote(t.Context(), "gdrive") }()
+	time.Sleep(300 * time.Millisecond)
+	second := make(chan error, 1)
+	go func() { second <- readClosed(t, drive, "a.md") }()
+	time.Sleep(300 * time.Millisecond)
+	hold.Release(t)
+	for _, done := range []chan error{first, removed, second} {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	runs := fake.Runs(t)
+	deleted, statsAfter := -1, 0
+	for index, run := range runs {
+		if strings.HasSuffix(run, "config delete gdrive") {
+			deleted = index
+		}
+		if deleted >= 0 && strings.Contains(run, "lsjson --stat") {
+			statsAfter++
+		}
+	}
+	if stats := strings.Count(strings.Join(runs, "\n"), "lsjson --stat"); deleted < 0 || stats != 2 || statsAfter != 1 {
+		t.Fatalf("runs:\n%s\nwant the second read to start after the removal", strings.Join(runs, "\n"))
+	}
+}
