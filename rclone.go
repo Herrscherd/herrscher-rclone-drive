@@ -475,11 +475,15 @@ type tailBuffer struct {
 func (t *tailBuffer) Write(chunk []byte) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.buf.Write(chunk)
+	if _, err := t.buf.Write(chunk); err != nil {
+		return 0, err
+	}
 	if extra := t.buf.Len() - t.limit; extra > 0 {
 		tail := append([]byte(nil), t.buf.Bytes()[extra:]...)
 		t.buf.Reset()
-		t.buf.Write(tail)
+		if _, err := t.buf.Write(tail); err != nil {
+			return 0, err
+		}
 	}
 	return len(chunk), nil
 }

@@ -20,14 +20,14 @@ const (
 	// ListEntries is the most entries a listing returns.
 	ListEntries = 1000
 	// CopyBytes is the largest file a read streams or a write sends.
-	CopyBytes = 64 << 20
-	listDataBytes = 8 << 20
-	paramDrive    = "drive"
-	paramPath     = "path"
-	paramTo       = "to"
-	paramFrom     = "from"
-	operationLs   = "ls"
-	operationRead = "read"
+	CopyBytes      = 64 << 20
+	listDataBytes  = 8 << 20
+	paramDrive     = "drive"
+	paramPath      = "path"
+	paramTo        = "to"
+	paramFrom      = "from"
+	operationLs    = "ls"
+	operationRead  = "read"
 	operationWrite = "write"
 )
 

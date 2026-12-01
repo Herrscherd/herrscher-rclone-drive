@@ -20,9 +20,9 @@ import (
 	"github.com/Herrscherd/herrscher-rclone-drive/internal/filelock"
 )
 
-func browserDrive(t *testing.T, dir, name string) *remote {
+func browserDrive(t *testing.T, dir string) *remote {
 	t.Helper()
-	drive, err := build(t.Context(), contracts.ConnectorConfig{Instance: mustName(t, name), Kind: kindGoogleDrive, Dir: dir}, keptSecrets{})
+	drive, err := build(t.Context(), contracts.ConnectorConfig{Instance: mustName(t, "gdrive"), Kind: kindGoogleDrive, Dir: dir}, keptSecrets{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestAReadStreamStopsWhenItIsClosed(t *testing.T) {
 	fake := fakerclone.Install(t)
 	fake.Put(t, "gdrive", "a.md", "x")
 	fake.HoldReads(t)
-	connectortest.CheckConnectorStreamUnblocks(t, read, browserDrive(t, t.TempDir(), "gdrive"), pathCall(t, "gdrive", "a.md", CopyBytes))
+	connectortest.CheckConnectorStreamUnblocks(t, read, browserDrive(t, t.TempDir()), pathCall(t, "gdrive", "a.md", CopyBytes))
 }
 
 func TestACancelledCallReturnsAtOnce(t *testing.T) {
@@ -108,7 +108,7 @@ func TestRcloneRunsOnTheConnectorsOwnConfigWithoutTheOperatorsVariables(t *testi
 	t.Setenv("RCLONE_CONFIG", "/home/someone/.config/rclone/rclone.conf")
 	t.Setenv("RCLONE_DRIVE_TOKEN", "leak")
 	fake.Put(t, "gdrive", "Neublox/a.md", "x")
-	drive := browserDrive(t, dir, "gdrive")
+	drive := browserDrive(t, dir)
 
 	output, err := list(t.Context(), drive, pathCall(t, "gdrive", "Neublox", 0))
 	if items, listed := output.Data.([]Item); err != nil || !listed || len(items) != 1 || items[0].Name != "a.md" {
@@ -164,7 +164,7 @@ func TestARemovalWaitsForTheRunThatMayRefreshAToken(t *testing.T) {
 	dir := t.TempDir()
 	fake.Put(t, "gdrive", "a.md", "x")
 	hold := fake.HoldReads(t)
-	drive := browserDrive(t, dir, "gdrive")
+	drive := browserDrive(t, dir)
 	reading := make(chan error, 1)
 	go func() {
 		output, err := read(t.Context(), drive, pathCall(t, "gdrive", "a.md", CopyBytes))
@@ -176,7 +176,9 @@ func TestARemovalWaitsForTheRunThatMayRefreshAToken(t *testing.T) {
 	}()
 	waitHold(t, hold)
 	removed := make(chan error, 1)
-	go func() { removed <- forget(t.Context(), contracts.ConnectorConfig{Instance: mustName(t, "gdrive"), Kind: kindGoogleDrive, Dir: dir}) }()
+	go func() {
+		removed <- forget(t.Context(), contracts.ConnectorConfig{Instance: mustName(t, "gdrive"), Kind: kindGoogleDrive, Dir: dir})
+	}()
 	select {
 	case err := <-removed:
 		t.Fatalf("the removal ran while a read held the configuration: %v", err)
@@ -231,7 +233,7 @@ func TestAListingStopsAtItsLimitInsteadOfFailing(t *testing.T) {
 	for index := range ListEntries + 5 {
 		fake.Put(t, "gdrive", fmt.Sprintf("Big/%05d-%s", index, strings.Repeat("n", 200)), "")
 	}
-	items, truncated, err := browserDrive(t, t.TempDir(), "gdrive").runner.List(t.Context(), "gdrive:Big", ListEntries)
+	items, truncated, err := browserDrive(t, t.TempDir()).runner.List(t.Context(), "gdrive:Big", ListEntries)
 	if err != nil || !truncated || len(items) != ListEntries {
 		t.Fatalf("List = %d items, truncated %v, %v, want %d and truncated", len(items), truncated, err, ListEntries)
 	}
@@ -240,7 +242,7 @@ func TestAListingStopsAtItsLimitInsteadOfFailing(t *testing.T) {
 func TestAReadOfAFolderIsRefused(t *testing.T) {
 	fake := fakerclone.Install(t)
 	fake.Put(t, "gdrive", "Neublox/a.md", "a")
-	if _, err := read(t.Context(), browserDrive(t, t.TempDir(), "gdrive"), pathCall(t, "gdrive", "Neublox", CopyBytes)); !errors.Is(err, ErrIsFolder) {
+	if _, err := read(t.Context(), browserDrive(t, t.TempDir()), pathCall(t, "gdrive", "Neublox", CopyBytes)); !errors.Is(err, ErrIsFolder) {
 		t.Fatalf("a read of a folder: err = %v, want ErrIsFolder", err)
 	}
 }
@@ -347,8 +349,8 @@ func TestAProtonSignInKeepsThePasswordAndTheCodeOutOfArgv(t *testing.T) {
 		Secrets: map[string]contracts.ConnectorSecret{settingSecret: password, settingCode: code},
 		Claim:   func() error { return nil },
 	}
-	if secrets, err := protonSignIn(t.Context(), run); err != nil || len(secrets) != 0 {
-		t.Fatalf("proton sign in = %v, %v, want no secret for the host", secrets, err)
+	if secrets, signInErr := protonSignIn(t.Context(), run); signInErr != nil || len(secrets) != 0 {
+		t.Fatalf("proton sign in = %v, %v, want no secret for the host", secrets, signInErr)
 	}
 	runs := fake.Runs(t)
 	for _, line := range runs {
@@ -416,7 +418,7 @@ func TestAWaitingRemovalStopsNewReads(t *testing.T) {
 	dir := t.TempDir()
 	fake.Put(t, "gdrive", "a.md", "x")
 	hold := fake.HoldReads(t)
-	drive := browserDrive(t, dir, "gdrive")
+	drive := browserDrive(t, dir)
 	first := make(chan error, 1)
 	go func() { first <- readClosed(t, drive, "a.md") }()
 	waitHold(t, hold)
