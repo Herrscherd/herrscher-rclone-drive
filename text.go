@@ -28,10 +28,20 @@ func (localeRoot) Open(name string) (fs.File, error) {
 	return file, nil
 }
 
+type listing struct {
+	Truncated bool `json:"truncated"`
+}
+
 func listText(view contracts.TextView) (string, error) {
 	var items []Item
 	if err := json.Unmarshal(view.Data, &items); err != nil {
 		return "", err
+	}
+	var cut listing
+	if len(view.Meta) > 0 {
+		if err := json.Unmarshal(view.Meta, &cut); err != nil {
+			return "", err
+		}
 	}
 	if len(items) == 0 {
 		return view.Text("rclonedrive.ls.empty", map[string]any{"Drive": view.Target.String(), "Path": view.Path(paramPath).String()}), nil
@@ -40,7 +50,7 @@ func listText(view contracts.TextView) (string, error) {
 	for index := range items {
 		lines = append(lines, itemLine(&items[index]))
 	}
-	if len(items) >= ListEntries {
+	if cut.Truncated {
 		lines = append(lines, view.Text("rclonedrive.ls.truncated", map[string]any{"Limit": ListEntries}))
 	}
 	return strings.Join(lines, "\n"), nil

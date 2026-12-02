@@ -233,9 +233,10 @@ func TestAListingStopsAtItsLimitInsteadOfFailing(t *testing.T) {
 	for index := range ListEntries + 5 {
 		fake.Put(t, "gdrive", fmt.Sprintf("Big/%05d-%s", index, strings.Repeat("n", 200)), "")
 	}
-	items, truncated, err := browserDrive(t, t.TempDir()).runner.List(t.Context(), "gdrive:Big", ListEntries)
-	if err != nil || !truncated || len(items) != ListEntries {
-		t.Fatalf("List = %d items, truncated %v, %v, want %d and truncated", len(items), truncated, err, ListEntries)
+	output, err := list(t.Context(), browserDrive(t, t.TempDir()), pathCall(t, "gdrive", "Big", 0))
+	items, listed := output.Data.([]Item)
+	if err != nil || !listed || len(items) != ListEntries || output.Meta != (listing{Truncated: true}) {
+		t.Fatalf("ls = %d items, meta %+v, %v, want %d and the listing marked cut", len(items), output.Meta, err, ListEntries)
 	}
 }
 

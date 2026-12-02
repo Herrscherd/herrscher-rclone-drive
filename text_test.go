@@ -65,9 +65,15 @@ func TestAListingReadsOneLinePerEntry(t *testing.T) {
 	if err != nil || empty != "rclonedrive.ls.empty map[Drive:gdrive Path:Neublox]" {
 		t.Fatalf("empty listing = %q, %v", empty, err)
 	}
-	full, err := listText(listView(t, make([]Item, ListEntries)))
-	if err != nil || !strings.HasSuffix(full, fmt.Sprintf("rclonedrive.ls.truncated map[Limit:%d]", ListEntries)) {
-		t.Fatalf("a listing at its limit does not say so: %q, %v", full[len(full)-80:], err)
+	exact, err := listText(listView(t, make([]Item, ListEntries)))
+	if err != nil || strings.Contains(exact, "truncated") {
+		t.Fatalf("a listing of exactly its limit says it was cut: %v", err)
+	}
+	cut := listView(t, []Item{{Name: "a.md"}})
+	cut.Meta = json.RawMessage(`{"truncated":true}`)
+	short, err := listText(cut)
+	if err != nil || !strings.HasSuffix(short, fmt.Sprintf("rclonedrive.ls.truncated map[Limit:%d]", ListEntries)) {
+		t.Fatalf("a listing cut short of its limit does not say so: %q, %v", short, err)
 	}
 }
 

@@ -141,14 +141,14 @@ func build(ctx context.Context, config contracts.ConnectorConfig, secrets contra
 }
 
 func list(ctx context.Context, drive *remote, call contracts.OperationCall) (contracts.OperationOutput, error) {
-	items, _, err := drive.runner.List(ctx, drive.location(call.Path(paramPath)), ListEntries)
+	items, truncated, err := drive.runner.List(ctx, drive.location(call.Path(paramPath)), ListEntries)
 	if err != nil {
 		return contracts.OperationOutput{}, err
 	}
 	if items == nil {
 		items = []Item{}
 	}
-	return contracts.OperationOutput{Data: items}, nil
+	return contracts.OperationOutput{Data: items, Meta: listing{Truncated: truncated}}, nil
 }
 
 func read(ctx context.Context, drive *remote, call contracts.OperationCall) (contracts.OperationOutput, error) {

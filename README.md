@@ -11,12 +11,8 @@ Category: connector. Port: `contracts.Connector`. Family: `drive`.
 ## Install
 
 Install [rclone](https://rclone.org) once (`sudo pacman -S rclone`,
-`brew install rclone`, or the script of rclone.org), then build herrscher with
-the plugin:
-
-```bash
-herrscher plugin add github.com/Herrscherd/herrscher-rclone-drive
-```
+`brew install rclone`, or the script of rclone.org). Nothing else: herrscher
+compiles the plugin in.
 
 `HERRSCHER_RCLONE` names another command than `rclone`, split on spaces.
 `herrscher health` shows the rclone version on its `drives` line.
