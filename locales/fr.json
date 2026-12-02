@@ -1,0 +1,137 @@
+[
+  {
+    "id": "rclonedrive.op.ls",
+    "description": "Help of the operation drive ls",
+    "other": "lister un dossier d'un drive"
+  },
+  {
+    "id": "rclonedrive.op.read",
+    "description": "Help of the operation drive read",
+    "other": "lire un fichier d'un drive, en texte ou copié dans un fichier avec --to"
+  },
+  {
+    "id": "rclonedrive.op.write",
+    "description": "Help of the operation drive write",
+    "other": "écrire un fichier local sur un drive, chaque écriture demandée à l'opérateur"
+  },
+  {
+    "id": "rclonedrive.param.drive",
+    "description": "Help of the parameter drive",
+    "other": "le drive, tel que `drive list` le nomme"
+  },
+  {
+    "id": "rclonedrive.param.path",
+    "description": "Help of the parameter path",
+    "other": "un chemin dans le drive, comme Neublox/notes.md"
+  },
+  {
+    "id": "rclonedrive.param.to",
+    "description": "Help of the parameter to of drive read",
+    "other": "copier le fichier là : un chemin dans le worktree de la session, ou un chemin absolu pour l'opérateur"
+  },
+  {
+    "id": "rclonedrive.param.from",
+    "description": "Help of the parameter from of drive write",
+    "other": "le fichier à envoyer : un chemin dans le worktree de la session, ou un chemin absolu pour l'opérateur"
+  },
+  {
+    "id": "rclonedrive.kind.gdrive",
+    "description": "Help of the kind gdrive",
+    "other": "Google Drive, connecté par le navigateur avec la portée drive complète"
+  },
+  {
+    "id": "rclonedrive.kind.dropbox",
+    "description": "Help of the kind dropbox",
+    "other": "Dropbox, connecté par le navigateur"
+  },
+  {
+    "id": "rclonedrive.kind.onedrive",
+    "description": "Help of the kind onedrive",
+    "other": "Microsoft OneDrive, connecté par le navigateur"
+  },
+  {
+    "id": "rclonedrive.kind.proton",
+    "description": "Help of the kind proton",
+    "other": "Proton Drive, connecté une fois avec le nom d'utilisateur, le mot de passe et le code à deux facteurs"
+  },
+  {
+    "id": "rclonedrive.kind.s3",
+    "description": "Help of the kind s3",
+    "other": "un bucket compatible S3, atteint avec une clé d'accès"
+  },
+  {
+    "id": "rclonedrive.kind.r2",
+    "description": "Help of the kind r2",
+    "other": "Cloudflare R2, atteint avec une clé d'accès"
+  },
+  {
+    "id": "rclonedrive.setting.access_key",
+    "description": "Help of the setting access-key",
+    "other": "l'identifiant de la clé d'accès"
+  },
+  {
+    "id": "rclonedrive.setting.region",
+    "description": "Help of the setting region",
+    "other": "la région du stockage"
+  },
+  {
+    "id": "rclonedrive.setting.endpoint",
+    "description": "Help of the setting endpoint",
+    "other": "l'endpoint d'un stockage qui n'est pas AWS"
+  },
+  {
+    "id": "rclonedrive.setting.provider",
+    "description": "Help of the setting provider",
+    "other": "le fournisseur S3 que rclone connaît, AWS par défaut"
+  },
+  {
+    "id": "rclonedrive.setting.account",
+    "description": "Help of the setting account",
+    "other": "l'identifiant du compte Cloudflare"
+  },
+  {
+    "id": "rclonedrive.setting.username",
+    "description": "Help of the setting username",
+    "other": "l'adresse du compte Proton"
+  },
+  {
+    "id": "rclonedrive.setting.secret",
+    "description": "Prompt for the secret access key, typed without echo",
+    "other": "Clé d'accès secrète"
+  },
+  {
+    "id": "rclonedrive.setting.password",
+    "description": "Prompt for the Proton password, typed without echo",
+    "other": "Mot de passe Proton"
+  },
+  {
+    "id": "rclonedrive.setting.code",
+    "description": "Prompt for the Proton two factor code, typed without echo",
+    "other": "Code à deux facteurs (vide si le compte n'en a pas)"
+  },
+  {
+    "id": "rclonedrive.ls.empty",
+    "description": "Reply of drive ls on an empty folder",
+    "other": "{{.Drive}}:{{.Path}} est vide."
+  },
+  {
+    "id": "rclonedrive.ls.truncated",
+    "description": "Line under a drive listing cut at its limit",
+    "other": "Seules les {{.Limit}} premières entrées sont affichées."
+  },
+  {
+    "id": "rclonedrive.sign_in_starting",
+    "description": "Line before rclone opens the browser sign in",
+    "other": "rclone ouvre maintenant la connexion à {{.Kind}} dans ton navigateur. Le jeton reste dans la configuration rclone propre à herrscher."
+  },
+  {
+    "id": "rclonedrive.health.remedy",
+    "description": "What the operator does when rclone does not run",
+    "other": "Installe rclone ou renseigne HERRSCHER_RCLONE."
+  },
+  {
+    "id": "rclonedrive.sign_in_link_note",
+    "description": "How the operator opens the sign in link rclone serves on the daemon's machine",
+    "other": "Ouvre ce lien dans un navigateur de la machine du démon, ou depuis une autre machine par un tunnel SSH vers son port 53682 (`ssh -L 53682:127.0.0.1:53682 <machine du démon>`), qui sert à la fois http://127.0.0.1:53682 et http://localhost:53682 de ton côté, car Dropbox et OneDrive te renvoient vers localhost."
+  }
+]

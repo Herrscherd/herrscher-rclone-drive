@@ -1,0 +1,137 @@
+[
+  {
+    "id": "rclonedrive.op.ls",
+    "description": "Help of the operation drive ls",
+    "other": "list one folder of a drive"
+  },
+  {
+    "id": "rclonedrive.op.read",
+    "description": "Help of the operation drive read",
+    "other": "read a file of a drive, as text or copied to a file with --to"
+  },
+  {
+    "id": "rclonedrive.op.write",
+    "description": "Help of the operation drive write",
+    "other": "write a local file to a drive, each write put to the operator"
+  },
+  {
+    "id": "rclonedrive.param.drive",
+    "description": "Help of the parameter drive",
+    "other": "the drive, as `drive list` names it"
+  },
+  {
+    "id": "rclonedrive.param.path",
+    "description": "Help of the parameter path",
+    "other": "a path inside the drive, such as Neublox/notes.md"
+  },
+  {
+    "id": "rclonedrive.param.to",
+    "description": "Help of the parameter to of drive read",
+    "other": "copy the file there: a path in the session's worktree, or an absolute path for the operator"
+  },
+  {
+    "id": "rclonedrive.param.from",
+    "description": "Help of the parameter from of drive write",
+    "other": "the file to send: a path in the session's worktree, or an absolute path for the operator"
+  },
+  {
+    "id": "rclonedrive.kind.gdrive",
+    "description": "Help of the kind gdrive",
+    "other": "Google Drive, signed in through the browser with the full drive scope"
+  },
+  {
+    "id": "rclonedrive.kind.dropbox",
+    "description": "Help of the kind dropbox",
+    "other": "Dropbox, signed in through the browser"
+  },
+  {
+    "id": "rclonedrive.kind.onedrive",
+    "description": "Help of the kind onedrive",
+    "other": "Microsoft OneDrive, signed in through the browser"
+  },
+  {
+    "id": "rclonedrive.kind.proton",
+    "description": "Help of the kind proton",
+    "other": "Proton Drive, signed in once with the username, the password and the two factor code"
+  },
+  {
+    "id": "rclonedrive.kind.s3",
+    "description": "Help of the kind s3",
+    "other": "an S3 compatible bucket, reached with an access key"
+  },
+  {
+    "id": "rclonedrive.kind.r2",
+    "description": "Help of the kind r2",
+    "other": "Cloudflare R2, reached with an access key"
+  },
+  {
+    "id": "rclonedrive.setting.access_key",
+    "description": "Help of the setting access-key",
+    "other": "the access key id"
+  },
+  {
+    "id": "rclonedrive.setting.region",
+    "description": "Help of the setting region",
+    "other": "the region of the store"
+  },
+  {
+    "id": "rclonedrive.setting.endpoint",
+    "description": "Help of the setting endpoint",
+    "other": "the endpoint of a store that is not AWS"
+  },
+  {
+    "id": "rclonedrive.setting.provider",
+    "description": "Help of the setting provider",
+    "other": "the S3 provider rclone knows, AWS by default"
+  },
+  {
+    "id": "rclonedrive.setting.account",
+    "description": "Help of the setting account",
+    "other": "the Cloudflare account id"
+  },
+  {
+    "id": "rclonedrive.setting.username",
+    "description": "Help of the setting username",
+    "other": "the address of the Proton account"
+  },
+  {
+    "id": "rclonedrive.setting.secret",
+    "description": "Prompt for the secret access key, typed without echo",
+    "other": "Secret access key"
+  },
+  {
+    "id": "rclonedrive.setting.password",
+    "description": "Prompt for the Proton password, typed without echo",
+    "other": "Proton password"
+  },
+  {
+    "id": "rclonedrive.setting.code",
+    "description": "Prompt for the Proton two factor code, typed without echo",
+    "other": "Two factor code (empty when the account has none)"
+  },
+  {
+    "id": "rclonedrive.ls.empty",
+    "description": "Reply of drive ls on an empty folder",
+    "other": "{{.Drive}}:{{.Path}} is empty."
+  },
+  {
+    "id": "rclonedrive.ls.truncated",
+    "description": "Line under a drive listing cut at its limit",
+    "other": "Only the first {{.Limit}} entries are shown."
+  },
+  {
+    "id": "rclonedrive.sign_in_starting",
+    "description": "Line before rclone opens the browser sign in",
+    "other": "rclone now signs in to {{.Kind}} in your browser. The token stays in herrscher's own rclone configuration."
+  },
+  {
+    "id": "rclonedrive.health.remedy",
+    "description": "What the operator does when rclone does not run",
+    "other": "Install rclone or set HERRSCHER_RCLONE."
+  },
+  {
+    "id": "rclonedrive.sign_in_link_note",
+    "description": "How the operator opens the sign in link rclone serves on the daemon's machine",
+    "other": "Open this link in a browser on the daemon's machine, or from another machine through an SSH tunnel to its port 53682 (`ssh -L 53682:127.0.0.1:53682 <daemon host>`), which serves both http://127.0.0.1:53682 and http://localhost:53682 on your side, since Dropbox and OneDrive send you back to localhost."
+  }
+]

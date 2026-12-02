@@ -1,0 +1,90 @@
+package rclonedrive
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/i18n/i18ntest"
+)
+
+func TestTheCatalogHoldsEveryKeyTheConnectorNamesInEveryLanguage(t *testing.T) {
+	i18ntest.Check(t, localeRoot{})
+	catalog, err := i18n.NewCatalog(nil, localeRoot{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connector := Connector()
+	keys := []string{"rclonedrive.ls.empty", "rclonedrive.ls.truncated", "rclonedrive.sign_in_starting", "rclonedrive.sign_in_link_note", "rclonedrive.health.remedy"}
+	for _, spec := range connector.Operations() {
+		keys = append(keys, spec.Help)
+		for _, param := range spec.Params {
+			keys = append(keys, param.Help)
+		}
+	}
+	for _, kind := range connector.Kinds() {
+		keys = append(keys, kind.Help)
+		for _, setting := range kind.Settings {
+			keys = append(keys, setting.Help)
+		}
+	}
+	for _, key := range keys {
+		if !catalog.Has(key) {
+			t.Errorf("the catalog has no message %q", key)
+		}
+	}
+}
+
+func listView(t *testing.T, items []Item) contracts.TextView {
+	t.Helper()
+	raw, err := json.Marshal(items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := contracts.ParseScopedPath("Neublox")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return contracts.TextView{
+		Target: mustName(t, "gdrive"), Paths: map[string]contracts.ScopedPath{paramPath: path}, Data: raw,
+		Text: func(key string, params map[string]any) string { return fmt.Sprintf("%s %v", key, params) },
+	}
+}
+
+func TestAListingReadsOneLinePerEntry(t *testing.T) {
+	modified := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	text, err := listText(listView(t, []Item{{Name: "docs", IsDir: true}, {Name: "a.md", Size: 12, ModTime: modified}}))
+	if err != nil || text != "docs/\na.md  12  2026-01-02T03:04:05Z" {
+		t.Fatalf("listing = %q, %v", text, err)
+	}
+	empty, err := listText(listView(t, []Item{}))
+	if err != nil || empty != "rclonedrive.ls.empty map[Drive:gdrive Path:Neublox]" {
+		t.Fatalf("empty listing = %q, %v", empty, err)
+	}
+	exact, err := listText(listView(t, make([]Item, ListEntries)))
+	if err != nil || strings.Contains(exact, "truncated") {
+		t.Fatalf("a listing of exactly its limit says it was cut: %v", err)
+	}
+	cut := listView(t, []Item{{Name: "a.md"}})
+	cut.Meta = json.RawMessage(`{"truncated":true}`)
+	short, err := listText(cut)
+	if err != nil || !strings.HasSuffix(short, fmt.Sprintf("rclonedrive.ls.truncated map[Limit:%d]", ListEntries)) {
+		t.Fatalf("a listing cut short of its limit does not say so: %q, %v", short, err)
+	}
+}
+
+func TestTheFoldersTheHostAnswersReadAsAListing(t *testing.T) {
+	raw, err := json.Marshal([]contracts.ConnectorScope{{Path: "Neublox", Name: "Neublox", IsDir: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := listView(t, nil)
+	view.Data = raw
+	if text, err := listText(view); err != nil || text != "Neublox/" {
+		t.Fatalf("scopes = %q, %v, want the folder as a listing line", text, err)
+	}
+}
