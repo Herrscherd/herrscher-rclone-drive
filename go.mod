@@ -11,5 +11,5 @@ require (
 
 require (
 	github.com/nicksnyder/go-i18n/v2 v2.7.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 )
