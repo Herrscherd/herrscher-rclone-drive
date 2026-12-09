@@ -5,7 +5,7 @@ go 1.27.0
 toolchain go1.27.4
 
 require (
-	github.com/Herrscherd/herrscher-contracts v0.71.1-0.20261209001846-03b86362dc60
+	github.com/Herrscherd/herrscher-contracts v0.74.1-0.20261209042636-1f9a52587fd8
 	golang.org/x/sys v0.50.0
 )
 

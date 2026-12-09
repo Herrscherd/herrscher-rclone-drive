@@ -262,9 +262,9 @@ func TestALinkedSignInHandsTheLinkAndKeepsTheTokenOutOfArgv(t *testing.T) {
 	fake := fakerclone.Install(t)
 	dir := t.TempDir()
 	var links []string
-	secrets, err := browserSignIn(kindDropbox)(t.Context(), linkedRun(t, dir, "box", func() error { return nil }, &links))
-	if err != nil || len(secrets) != 0 {
-		t.Fatalf("sign in = %v, %v, want no secret for the host", secrets, err)
+	grant, err := browserSignIn(kindDropbox)(t.Context(), linkedRun(t, dir, "box", func() error { return nil }, &links))
+	if err != nil || len(grant.Secrets) != 0 {
+		t.Fatalf("sign in = %v, %v, want no secret for the host", grant.Secrets, err)
 	}
 	if len(links) != 1 || links[0] != "http://127.0.0.1:53682/auth?state=fakestate | rclonedrive.sign_in_link_note" {
 		t.Fatalf("links = %q, want the link rclone printed and the note of the plugin", links)
@@ -350,8 +350,8 @@ func TestAProtonSignInKeepsThePasswordAndTheCodeOutOfArgv(t *testing.T) {
 		Secrets: map[string]contracts.ConnectorSecret{settingSecret: password, settingCode: code},
 		Claim:   func() error { return nil },
 	}
-	if secrets, signInErr := protonSignIn(t.Context(), run); signInErr != nil || len(secrets) != 0 {
-		t.Fatalf("proton sign in = %v, %v, want no secret for the host", secrets, signInErr)
+	if grant, signInErr := protonSignIn(t.Context(), run); signInErr != nil || len(grant.Secrets) != 0 {
+		t.Fatalf("proton sign in = %v, %v, want no secret for the host", grant.Secrets, signInErr)
 	}
 	runs := fake.Runs(t)
 	for _, line := range runs {

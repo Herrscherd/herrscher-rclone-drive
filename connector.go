@@ -208,7 +208,7 @@ func tool(ctx context.Context, dir string) (contracts.ConnectorTool, error) {
 }
 
 func browserSignIn(kind string) contracts.InteractiveSignIn {
-	return func(ctx context.Context, run contracts.SignInRun) (map[string]contracts.ConnectorSecret, error) {
+	return func(ctx context.Context, run contracts.SignInRun) (contracts.ConnectorGrant, error) {
 		runner := NewRclone(run.Config.Dir)
 		name := run.Config.Instance.String()
 		var err error
@@ -222,10 +222,17 @@ func browserSignIn(kind string) contracts.InteractiveSignIn {
 			}
 		}
 		if err != nil {
-			return nil, err
+			return contracts.ConnectorGrant{}, err
 		}
-		return make(map[string]contracts.ConnectorSecret), runner.privateConfig(ctx, name)
+		return grantedWithoutSecrets(runner.privateConfig(ctx, name))
 	}
+}
+
+func grantedWithoutSecrets(err error) (contracts.ConnectorGrant, error) {
+	if err != nil {
+		return contracts.ConnectorGrant{}, err
+	}
+	return contracts.ConnectorGrant{Secrets: make(map[string]contracts.ConnectorSecret)}, nil
 }
 
 func linkNote(run contracts.SignInRun) string {
@@ -246,10 +253,10 @@ func announce(run contracts.SignInRun, kind string) error {
 // ErrNoPassword reports a Proton sign in run without the password.
 var ErrNoPassword = errors.New("a proton drive needs the password of the account")
 
-func protonSignIn(ctx context.Context, run contracts.SignInRun) (map[string]contracts.ConnectorSecret, error) {
+func protonSignIn(ctx context.Context, run contracts.SignInRun) (contracts.ConnectorGrant, error) {
 	password, given := run.Secrets[settingSecret]
 	if !given || !password.Valid() {
-		return nil, ErrNoPassword
+		return contracts.ConnectorGrant{}, ErrNoPassword
 	}
 	login := ProtonLogin{Username: run.Config.Settings.Get(settingUsername), Password: password.Reveal()}
 	if code, coded := run.Secrets[settingCode]; coded {
@@ -258,7 +265,7 @@ func protonSignIn(ctx context.Context, run contracts.SignInRun) (map[string]cont
 	runner := NewRclone(run.Config.Dir)
 	name := run.Config.Instance.String()
 	if err := runner.CreateProtonRemote(ctx, name, login, run.Claim); err != nil {
-		return nil, err
+		return contracts.ConnectorGrant{}, err
 	}
-	return make(map[string]contracts.ConnectorSecret), runner.privateConfig(ctx, name)
+	return grantedWithoutSecrets(runner.privateConfig(ctx, name))
 }
