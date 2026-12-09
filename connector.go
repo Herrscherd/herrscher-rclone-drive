@@ -35,12 +35,12 @@ const (
 func Connector() *contracts.Connector {
 	return contracts.NewConnector(Family, kinds(), build,
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: operationLs, Help: "rclonedrive.op.ls", Effect: contracts.EffectRead,
+			Name: operationLs, Help: "rclonedrive.op.ls", Resource: contracts.ResourceFolder, Effect: contracts.EffectRead,
 			Params:       []contracts.OperationParam{driveParam(), pathParam(false)},
 			MaxDataBytes: listDataBytes,
 		}, list).WithText(listText),
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: operationRead, Help: "rclonedrive.op.read", Effect: contracts.EffectRead,
+			Name: operationRead, Help: "rclonedrive.op.read", Resource: contracts.ResourceFolder, Effect: contracts.EffectRead,
 			Params: []contracts.OperationParam{
 				driveParam(), pathParam(true),
 				{Name: paramTo, Help: "rclonedrive.param.to", Role: contracts.ParamLocalSink},
@@ -48,7 +48,7 @@ func Connector() *contracts.Connector {
 			Stream: true, MaxBytes: CopyBytes,
 		}, read),
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: operationWrite, Help: "rclonedrive.op.write", Effect: contracts.EffectWrite,
+			Name: operationWrite, Help: "rclonedrive.op.write", Resource: contracts.ResourceFolder, Effect: contracts.EffectWrite,
 			Params: []contracts.OperationParam{
 				driveParam(), pathParam(true),
 				{Name: paramFrom, Help: "rclonedrive.param.from", Role: contracts.ParamLocalSource, Required: true},
