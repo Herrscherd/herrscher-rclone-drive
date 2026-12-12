@@ -10,12 +10,22 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func driveVerbs() []contracts.Cmd {
-	verbs := []contracts.Cmd{{Path: []string{Family, "list"}, ReadOnly: true}}
-	for _, spec := range Connector().Operations() {
-		verbs = append(verbs, contracts.Cmd{Path: []string{Family, spec.Name}, ReadOnly: spec.Effect == contracts.EffectRead})
+func declaredVerbs() []contracts.Cmd {
+	plugin := pluginDeclaration()
+	family := plugin.Connector.Family()
+	verbs := []contracts.Cmd{{Path: []string{family, "list"}, ReadOnly: true}}
+	for _, spec := range plugin.Connector.Operations() {
+		verbs = append(verbs, contracts.Cmd{Path: []string{family, spec.Name}, ReadOnly: spec.Effect == contracts.EffectRead})
 	}
 	return verbs
+}
+
+func loadInterface(plugin contracts.Plugin) (contracts.UIBundle, error) {
+	bundle, err := contracts.LoadUI(&plugin)
+	if err != nil {
+		return contracts.UIBundle{}, err
+	}
+	return bundle, bundle.CheckVerbs(declaredVerbs(), nil)
 }
 
 func mutatedUI(t *testing.T, from, to string) fs.FS {
@@ -50,11 +60,7 @@ func TestTheInterfaceLoadsAndItsVerbsAreDeclared(t *testing.T) {
 	if err := contracts.ValidateUI(&plugin); err != nil {
 		t.Fatal(err)
 	}
-	bundle, err := contracts.LoadUI(&plugin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := bundle.CheckVerbs(driveVerbs(), nil); err != nil {
+	if _, err := loadInterface(plugin); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -76,11 +82,7 @@ func TestTheInterfaceRefusesABrokenDeclaration(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			plugin := pluginDeclaration()
 			plugin.UI = mutatedUI(t, tc.from, tc.to)
-			bundle, err := contracts.LoadUI(&plugin)
-			if err == nil {
-				err = bundle.CheckVerbs(driveVerbs(), nil)
-			}
-			if !errors.Is(err, tc.want) {
+			if _, err := loadInterface(plugin); !errors.Is(err, tc.want) {
 				t.Fatalf("got %v, want %v", err, tc.want)
 			}
 		})

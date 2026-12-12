@@ -165,11 +165,6 @@
     "other": "Fichier ou dossier"
   },
   {
-    "id": "rclonedrive.ui.field.size",
-    "description": "Interface text rclonedrive.ui.field.size",
-    "other": "Taille"
-  },
-  {
     "id": "rclonedrive.ui.field.modified",
     "description": "Interface text rclonedrive.ui.field.modified",
     "other": "Modifié"

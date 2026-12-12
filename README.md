@@ -36,6 +36,10 @@ compiles the plugin in.
 | `drive read <drive> <path> [--to file]` | read | the file, streamed, 64 MiB at most |
 | `drive write <drive> <path> --from file` | write | sends a file, 64 MiB at most |
 
+## Desktop interface
+
+The desktop app adds a Drive entry to its rail. Its Drives view (Lecteurs in French) lists the connected drives and the files at the root of each one. The declaration is the `ui/` folder, `ui/ui.json` and its icons, embedded in the plugin and checked by the tests.
+
 ## What it keeps
 
 The plugin keeps its rclone configuration in the directory herrscher gives the
