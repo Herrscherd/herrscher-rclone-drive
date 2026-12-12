@@ -133,5 +133,50 @@
     "id": "rclonedrive.sign_in_link_note",
     "description": "How the operator opens the sign in link rclone serves on the daemon's machine",
     "other": "Ouvre ce lien dans un navigateur de la machine du démon, ou depuis une autre machine par un tunnel SSH vers son port 53682 (`ssh -L 53682:127.0.0.1:53682 <machine du démon>`), qui sert à la fois http://127.0.0.1:53682 et http://localhost:53682 de ton côté, car Dropbox et OneDrive te renvoient vers localhost."
+  },
+  {
+    "id": "rclonedrive.ui.rail.drive",
+    "description": "Interface text rclonedrive.ui.rail.drive",
+    "other": "Drive"
+  },
+  {
+    "id": "rclonedrive.ui.view.drives",
+    "description": "Interface text rclonedrive.ui.view.drives",
+    "other": "Lecteurs"
+  },
+  {
+    "id": "rclonedrive.ui.instance",
+    "description": "Interface text rclonedrive.ui.instance",
+    "other": "Lecteur connecté"
+  },
+  {
+    "id": "rclonedrive.ui.field.name",
+    "description": "Interface text rclonedrive.ui.field.name",
+    "other": "Nom"
+  },
+  {
+    "id": "rclonedrive.ui.field.kind",
+    "description": "Interface text rclonedrive.ui.field.kind",
+    "other": "Type"
+  },
+  {
+    "id": "rclonedrive.ui.field.entry",
+    "description": "Interface text rclonedrive.ui.field.entry",
+    "other": "Fichier ou dossier"
+  },
+  {
+    "id": "rclonedrive.ui.field.modified",
+    "description": "Interface text rclonedrive.ui.field.modified",
+    "other": "Modifié"
+  },
+  {
+    "id": "rclonedrive.ui.empty.drives",
+    "description": "Interface text rclonedrive.ui.empty.drives",
+    "other": "Aucun lecteur n'est connecté pour l'instant. Ajoute-en un avec la commande drive add."
+  },
+  {
+    "id": "rclonedrive.ui.empty.files",
+    "description": "Interface text rclonedrive.ui.empty.files",
+    "other": "Ce lecteur ne contient aucun fichier à sa racine."
   }
 ]
