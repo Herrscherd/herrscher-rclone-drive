@@ -3,12 +3,15 @@ package rclonedrive
 import (
 	"errors"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
+
+const fileListEverySeconds = 300
 
 func declaredVerbs() []contracts.Cmd {
 	plugin := pluginDeclaration()
@@ -68,6 +71,36 @@ func TestTheInterfaceLoadsAndItsVerbsAreDeclared(t *testing.T) {
 	}
 }
 
+func bindingWithVerb(block *contracts.UIBlock, verb string) *contracts.UIBinding {
+	if block.Bind != nil && slices.Equal(block.Bind.Verb, []string{"drive", verb}) {
+		return block.Bind
+	}
+	for index := range block.Children {
+		if found := bindingWithVerb(&block.Children[index], verb); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func TestTheFileListRefreshesOnItsDeclaredPeriod(t *testing.T) {
+	bundle, err := loadInterface(pluginDeclaration())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index := range bundle.Declaration.Views {
+		binding := bindingWithVerb(&bundle.Declaration.Views[index].Root, operationLs)
+		if binding == nil {
+			continue
+		}
+		if binding.Refresh.EverySeconds != fileListEverySeconds {
+			t.Fatalf("drive ls refreshes every %d seconds, want %d", binding.Refresh.EverySeconds, fileListEverySeconds)
+		}
+		return
+	}
+	t.Fatal("no view binds drive ls")
+}
+
 func TestTheInterfaceRefusesABrokenDeclaration(t *testing.T) {
 	cases := []struct {
 		name string
@@ -80,6 +113,7 @@ func TestTheInterfaceRefusesABrokenDeclaration(t *testing.T) {
 		{name: "view not declared", from: `"opens": "rclone-drive.drives"`, to: `"opens": "rclone-drive.nope"`, want: contracts.ErrUIOpens},
 		{name: "binding reads an undeclared verb", from: `"ls"]`, to: `"nope"]`, want: contracts.ErrUIVerb},
 		{name: "binding reads a writing verb", from: `"ls"]`, to: `"write"]`, want: contracts.ErrUIWrite},
+		{name: "binding refreshes too often", from: `"everySeconds": 300`, to: `"everySeconds": 1`, want: contracts.ErrUIBinding},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

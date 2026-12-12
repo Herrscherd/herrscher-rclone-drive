@@ -38,7 +38,7 @@ compiles the plugin in.
 
 ## Desktop interface
 
-The desktop app adds a Drive entry to its rail. Its Drives view (Lecteurs in French) lists the connected drives and the files at the root of each one. The declaration is the `ui/` folder, `ui/ui.json` and its icons, embedded in the plugin and checked by the tests.
+The desktop app adds a Drive entry to its rail. Its Drives view (Lecteurs in French) lists the connected drives and the files at the root of each one. The list of drives is read again every 60 seconds, and the files of each drive every 300 seconds, so a change made outside the app shows up without reopening the view. The declaration is the `ui/` folder, `ui/ui.json` and its icons, embedded in the plugin and checked by the tests.
 
 ## What it keeps
 

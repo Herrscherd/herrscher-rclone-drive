@@ -41,6 +41,9 @@
                   "verb": ["drive", "ls"],
                   "params": {
                     "drive": "$row/name"
+                  },
+                  "refresh": {
+                    "everySeconds": 300
                   }
                 },
                 "children": [
