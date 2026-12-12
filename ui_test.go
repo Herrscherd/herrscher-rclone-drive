@@ -25,7 +25,10 @@ func loadInterface(plugin contracts.Plugin) (contracts.UIBundle, error) {
 	if err != nil {
 		return contracts.UIBundle{}, err
 	}
-	return bundle, bundle.CheckVerbs(declaredVerbs(), nil)
+	if err := bundle.CheckVerbs(declaredVerbs(), nil); err != nil {
+		return contracts.UIBundle{}, err
+	}
+	return bundle, nil
 }
 
 func mutatedUI(t *testing.T, from, to string) fs.FS {

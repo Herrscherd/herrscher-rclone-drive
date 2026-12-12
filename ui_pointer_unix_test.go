@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher-rclone-drive/internal/fakerclone"
 )
 
@@ -44,23 +45,20 @@ func emittedValues(t *testing.T) map[string]any {
 	return map[string]any{"drive list": drives, "drive ls": files}
 }
 
-func resolvePointer(value any, pointer string) (any, error) {
-	if pointer == "" {
-		return value, nil
-	}
+func resolvePointer(value any, pointer string) error {
 	unescape := strings.NewReplacer("~1", "/", "~0", "~")
 	for _, segment := range strings.Split(pointer[1:], "/") {
 		object, isObject := value.(map[string]any)
 		if !isObject {
-			return nil, fmt.Errorf("%q: %w", pointer, errPointerUnresolved)
+			return fmt.Errorf("%q: %w", pointer, errPointerUnresolved)
 		}
 		next, found := object[unescape.Replace(segment)]
 		if !found {
-			return nil, fmt.Errorf("%q: %w", pointer, errPointerUnresolved)
+			return fmt.Errorf("%q: %w", pointer, errPointerUnresolved)
 		}
 		value = next
 	}
-	return value, nil
+	return nil
 }
 
 func checkParam(ref string, row any) error {
@@ -68,8 +66,7 @@ func checkParam(ref string, row any) error {
 	if !isRow {
 		return nil
 	}
-	_, err := resolvePointer(row, "/"+pointer)
-	return err
+	return resolvePointer(row, "/"+pointer)
 }
 
 func checkBlock(block *contracts.UIBlock, row any, emitted map[string]any) error {
@@ -82,8 +79,8 @@ func checkBlock(block *contracts.UIBlock, row any, emitted map[string]any) error
 		}
 	}
 	verb := strings.Join(block.Bind.Verb, " ")
-	rows, _ := emitted[verb].([]any)
-	if len(rows) == 0 {
+	rows, isRows := emitted[verb].([]any)
+	if !isRows || len(rows) == 0 {
 		return fmt.Errorf("%q: %w", verb, errNoSample)
 	}
 	for _, item := range rows {
@@ -96,7 +93,7 @@ func checkBlock(block *contracts.UIBlock, row any, emitted map[string]any) error
 
 func checkScope(block *contracts.UIBlock, row any, emitted map[string]any) error {
 	for _, field := range block.Fields {
-		if _, err := resolvePointer(row, field.Path); err != nil {
+		if err := resolvePointer(row, field.Path); err != nil {
 			return fmt.Errorf("field %q: %w", field.Path, err)
 		}
 	}
@@ -109,7 +106,8 @@ func checkScope(block *contracts.UIBlock, row any, emitted map[string]any) error
 }
 
 func checkPointers(bundle contracts.UIBundle, emitted map[string]any) error {
-	for _, view := range bundle.Declaration.Views {
+	for index := range bundle.Declaration.Views {
+		view := &bundle.Declaration.Views[index]
 		if err := checkBlock(&view.Root, nil, emitted); err != nil {
 			return fmt.Errorf("view %s: %w", view.ID, err)
 		}
