@@ -1,0 +1,64 @@
+{
+  "rail": [
+    {
+      "id": "rclone-drive.drive",
+      "label": "rclonedrive.ui.rail.drive",
+      "icon": "drive.svg",
+      "order": 50,
+      "opens": "rclone-drive.drives"
+    }
+  ],
+  "views": [
+    {
+      "id": "rclone-drive.drives",
+      "title": "rclonedrive.ui.view.drives",
+      "root": {
+        "type": "list",
+        "empty": "rclonedrive.ui.empty.drives",
+        "bind": {
+          "verb": ["drive", "list"],
+          "refresh": {
+            "everySeconds": 60
+          }
+        },
+        "children": [
+          {
+            "type": "card",
+            "title": "rclonedrive.ui.instance",
+            "icon": "drive.svg",
+            "children": [
+              {
+                "type": "fields",
+                "fields": [
+                  {"label": "rclonedrive.ui.field.name", "path": "/name"},
+                  {"label": "rclonedrive.ui.field.kind", "path": "/kind"}
+                ]
+              },
+              {
+                "type": "list",
+                "empty": "rclonedrive.ui.empty.files",
+                "icon": "file.svg",
+                "bind": {
+                  "verb": ["drive", "ls"],
+                  "params": {
+                    "drive": "$row/name"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "fields",
+                    "fields": [
+                      {"label": "rclonedrive.ui.field.entry", "path": "/Name"},
+                      {"label": "rclonedrive.ui.field.size", "path": "/Size", "format": "bytes"},
+                      {"label": "rclonedrive.ui.field.modified", "path": "/ModTime", "format": "time"}
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

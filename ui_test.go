@@ -1,0 +1,88 @@
+package rclonedrive
+
+import (
+	"errors"
+	"io/fs"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+func driveVerbs() []contracts.Cmd {
+	verbs := []contracts.Cmd{{Path: []string{Family, "list"}, ReadOnly: true}}
+	for _, spec := range Connector().Operations() {
+		verbs = append(verbs, contracts.Cmd{Path: []string{Family, spec.Name}, ReadOnly: spec.Effect == contracts.EffectRead})
+	}
+	return verbs
+}
+
+func mutatedUI(t *testing.T, from, to string) fs.FS {
+	t.Helper()
+	files := fstest.MapFS{}
+	err := fs.WalkDir(uiRoot{}, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(uiRoot{}, name)
+		if err != nil {
+			return err
+		}
+		if name == contracts.UIDeclarationFile {
+			text := string(data)
+			if !strings.Contains(text, from) {
+				t.Fatalf("ui.json holds no %q to mutate", from)
+			}
+			data = []byte(strings.Replace(text, from, to, 1))
+		}
+		files[name] = &fstest.MapFile{Data: data}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func TestTheInterfaceLoadsAndItsVerbsAreDeclared(t *testing.T) {
+	plugin := pluginDeclaration()
+	if err := contracts.ValidateUI(&plugin); err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := contracts.LoadUI(&plugin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bundle.CheckVerbs(driveVerbs(), nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTheInterfaceRefusesABrokenDeclaration(t *testing.T) {
+	cases := []struct {
+		name string
+		from string
+		to   string
+		want error
+	}{
+		{name: "invalid ui.json", from: "{", to: "{{", want: contracts.ErrUIDeclaration},
+		{name: "unknown text key", from: `"rclonedrive.ui.rail.drive"`, to: `"rclonedrive.ui.rail.missing"`, want: contracts.ErrUIText},
+		{name: "view not declared", from: `"opens": "rclone-drive.drives"`, to: `"opens": "rclone-drive.nope"`, want: contracts.ErrUIOpens},
+		{name: "binding reads an undeclared verb", from: `"ls"]`, to: `"nope"]`, want: contracts.ErrUIVerb},
+		{name: "binding reads a writing verb", from: `"ls"]`, to: `"write"]`, want: contracts.ErrUIWrite},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			plugin := pluginDeclaration()
+			plugin.UI = mutatedUI(t, tc.from, tc.to)
+			bundle, err := contracts.LoadUI(&plugin)
+			if err == nil {
+				err = bundle.CheckVerbs(driveVerbs(), nil)
+			}
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
