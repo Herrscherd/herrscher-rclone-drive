@@ -14,7 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-rclone-drive/internal/fakerclone"
 )
 
-const listingSample = `[{"name":"gdrive","kind":"gdrive","folders":["Neublox"],"default":"read"}]`
+const listingSample = `[{"name":"bravo","kind":"linked","folders":["Projets"],"default":"read","agents":{"agent-a":"write"}},{"name":"alpha","kind":"gdrive","default":"none"}]`
 
 var (
 	errPointerUnresolved = errors.New("ui pointer resolves in no value the verb emits")
