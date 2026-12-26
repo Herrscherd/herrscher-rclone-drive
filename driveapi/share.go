@@ -7,7 +7,7 @@ import (
 	"unicode"
 )
 
-// Sharer gives read access to a stored file to named addresses and takes it back. It has no level of access: every share is read only.
+// Sharer gives read access to a stored file to named addresses and takes it back. It has no level of access: every share is read only. When Share fails, the Shared it returns holds the grants already added, so the caller can take them back with Unshare; an address that already had access before the call is never among them.
 type Sharer interface {
 	Share(ctx context.Context, request ShareRequest) (Shared, error)
 	Unshare(ctx context.Context, shared Shared) error

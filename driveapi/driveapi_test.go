@@ -54,6 +54,20 @@ func TestADepositNeedsEveryPart(t *testing.T) {
 	}
 }
 
+func TestTheOfferedRootIsADepositFolderAndTheZeroFolderIsNot(t *testing.T) {
+	name := mustFileName(t, "a.txt")
+	deposit, err := NewDeposit(OfferedFolder(), name, 0, strings.NewReader(""))
+	if err != nil || deposit.Folder().String() != "" {
+		t.Fatalf("a deposit into the offered root = %+v, %v, want it accepted", deposit, err)
+	}
+	if _, err := NewDeposit(Folder{}, name, 0, strings.NewReader("")); !errors.Is(err, ErrInvalidDeposit) {
+		t.Fatalf("a deposit into the zero folder: err = %v, want ErrInvalidDeposit", err)
+	}
+	if _, err := ParseFolder(""); !errors.Is(err, ErrInvalidFolder) {
+		t.Fatalf("ParseFolder(\"\") err = %v, want ErrInvalidFolder", err)
+	}
+}
+
 func TestAStoredFileNeedsItsReference(t *testing.T) {
 	if _, err := NewStoredFile(""); !errors.Is(err, ErrInvalidStoredFile) {
 		t.Fatalf("NewStoredFile(\"\") err = %v, want ErrInvalidStoredFile", err)
