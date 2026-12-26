@@ -55,7 +55,7 @@ func Connector() *contracts.Connector {
 			},
 			MaxBytes: CopyBytes,
 		}, write),
-	).WithHooks(contracts.ConnectorHooks{Holds: holds, Forget: forget, Tool: tool})
+	).WithHooks(contracts.ConnectorHooks{Holds: holds, Forget: forget, Tool: tool, Peer: peer})
 }
 
 func driveParam() contracts.OperationParam {
@@ -64,6 +64,10 @@ func driveParam() contracts.OperationParam {
 
 func pathParam(required bool) contracts.OperationParam {
 	return contracts.OperationParam{Name: paramPath, Help: "rclonedrive.param.path", Role: contracts.ParamScopedPath, Required: required}
+}
+
+func peerFolderSetting() contracts.ConnectorSetting {
+	return contracts.ConnectorSetting{Key: settingPeerFolder, Help: "rclonedrive.setting.peer_folder"}
 }
 
 func kinds() []contracts.ConnectorKind {
@@ -79,6 +83,7 @@ func kinds() []contracts.ConnectorKind {
 				{Key: settingUsername, Help: "rclonedrive.setting.username", Required: true},
 				{Key: settingSecret, Help: "rclonedrive.setting.password", Required: true, Secret: true, SignInOnly: true},
 				{Key: settingCode, Help: "rclonedrive.setting.code", Secret: true, SignInOnly: true},
+				peerFolderSetting(),
 			},
 			Interactive: protonSignIn,
 		},
@@ -90,6 +95,7 @@ func kinds() []contracts.ConnectorKind {
 				{Key: settingEndpoint, Help: "rclonedrive.setting.endpoint"},
 				{Key: settingProvider, Help: "rclonedrive.setting.provider"},
 				secret,
+				peerFolderSetting(),
 			},
 		},
 		{
@@ -98,6 +104,7 @@ func kinds() []contracts.ConnectorKind {
 				{Key: settingAccount, Help: "rclonedrive.setting.account", Required: true},
 				accessKey,
 				secret,
+				peerFolderSetting(),
 			},
 		},
 	}
@@ -106,7 +113,7 @@ func kinds() []contracts.ConnectorKind {
 func browserKind(kind string) contracts.ConnectorKind {
 	return contracts.ConnectorKind{
 		Name: kind, Help: "rclonedrive.kind." + kind, SignIn: contracts.SignInInteractive,
-		Interactive: browserSignIn(kind), Linked: true,
+		Settings: []contracts.ConnectorSetting{peerFolderSetting()}, Interactive: browserSignIn(kind), Linked: true,
 	}
 }
 
@@ -120,6 +127,9 @@ func (r *remote) location(path contracts.ScopedPath) string {
 }
 
 func build(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) (*remote, error) {
+	if err := checkPeerFolder(config); err != nil {
+		return nil, err
+	}
 	runner := NewRclone(config.Dir)
 	name := config.Instance.String()
 	if !keyKind(config.Kind) {
