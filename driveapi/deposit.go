@@ -5,7 +5,7 @@ import (
 	"io"
 )
 
-// Depositor puts files into the one folder a drive offers its peers.
+// Depositor puts files into the one folder a drive offers its peers; every folder it takes is relative to that folder.
 type Depositor interface {
 	FolderExists(ctx context.Context, folder Folder) (bool, error)
 	Deposit(ctx context.Context, deposit Deposit) (StoredFile, error)
@@ -19,9 +19,9 @@ type Deposit struct {
 	content io.Reader
 }
 
-// NewDeposit checks the parts of a deposit: a folder, a name, a size of zero or more and content.
+// NewDeposit checks the parts of a deposit: a folder (the offered folder or a parsed one, never the zero Folder), a name, a size of zero or more and content.
 func NewDeposit(folder Folder, name FileName, size int64, content io.Reader) (Deposit, error) {
-	if folder.String() == "" || name.String() == "" || size < 0 || content == nil {
+	if !folder.valid() || name.String() == "" || size < 0 || content == nil {
 		return Deposit{}, ErrInvalidDeposit
 	}
 	return Deposit{folder: folder, name: name, size: size, content: content}, nil

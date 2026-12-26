@@ -6,12 +6,16 @@ import (
 	"unicode"
 )
 
-// Folder is a checked folder path of the drive, relative to its root, never empty.
+// Folder is a checked folder path relative to the offered folder: a parsed path, or the offered folder itself through [OfferedFolder]. The zero Folder is neither.
 type Folder struct {
 	path string
+	root bool
 }
 
-// ParseFolder checks a folder path: relative, slash separated, with no empty, . or .. segment.
+// OfferedFolder is the offered folder itself, the root every other Folder is relative to, which a deposit may name.
+func OfferedFolder() Folder { return Folder{root: true} }
+
+// ParseFolder checks a folder path relative to the offered folder: slash separated, with no empty, . or .. segment. The empty path is refused, use [OfferedFolder] for the root.
 func ParseFolder(raw string) (Folder, error) {
 	if reason := folderFault(raw); reason != "" {
 		return Folder{}, fmt.Errorf("%w: %s", ErrInvalidFolder, reason)
@@ -19,8 +23,10 @@ func ParseFolder(raw string) (Folder, error) {
 	return Folder{path: raw}, nil
 }
 
-// String renders the folder path.
+// String renders the folder path relative to the offered folder, empty for the offered folder itself.
 func (f Folder) String() string { return f.path }
+
+func (f Folder) valid() bool { return f.root || f.path != "" }
 
 func folderFault(raw string) string {
 	if strings.HasPrefix(raw, "/") {

@@ -6,7 +6,7 @@ import "errors"
 var (
 	// ErrNoOfferedFolder reports a peer asking for a folder while the operator offers none.
 	ErrNoOfferedFolder = errors.New("no folder is offered to the peers of this drive")
-	// ErrFolderAbsent reports a deposit into a folder the drive does not hold.
+	// ErrFolderAbsent reports a deposit into a folder, relative to the offered folder, that the drive does not hold.
 	ErrFolderAbsent = errors.New("the offered folder is absent from the drive")
 	// ErrFileExists reports a deposit onto a file that is already on the drive.
 	ErrFileExists = errors.New("a file of that name is already on the drive")
@@ -16,7 +16,7 @@ var (
 	ErrSharingUnsupported = errors.New("this drive cannot share with named addresses")
 	// ErrAddressRefused is the sentinel of [AddressRefusedError].
 	ErrAddressRefused = errors.New("the provider refused an address")
-	// ErrInvalidFolder reports a folder path that is absolute, empty, or holds a backslash, a control character, an empty segment or a . or .. segment.
+	// ErrInvalidFolder reports a folder path, relative to the offered folder, that is absolute, empty, or holds a backslash, a control character, an empty segment or a . or .. segment.
 	ErrInvalidFolder = errors.New("not a folder path of the drive")
 	// ErrInvalidFileName reports a file name that is empty, holds a slash, a backslash or a control character, or is . or ..
 	ErrInvalidFileName = errors.New("not a file name of the drive")
