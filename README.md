@@ -21,12 +21,12 @@ compiles the plugin in.
 
 | Kind | Sign in | Settings |
 |---|---|---|
-| `gdrive` | browser, through rclone; a session may ask for one | none |
-| `dropbox` | browser, through rclone; a session may ask for one | none |
-| `onedrive` | browser, through rclone; a session may ask for one | none |
-| `proton` | username, password and two factor code, once | `--username`, the password and the code typed or read from `--secret-env` and `--code-env`, never stored by herrscher |
-| `s3` | access key | `--access-key`, `--region`, `--endpoint`, `--provider` (AWS by default), the secret typed or read from `--secret-env` |
-| `r2` | access key | `--account`, `--access-key`, the secret typed or read from `--secret-env` |
+| `gdrive` | browser, through rclone; a session may ask for one | `--peer-folder`, optional, see [Peers](#peers) |
+| `dropbox` | browser, through rclone; a session may ask for one | `--peer-folder`, optional, see [Peers](#peers) |
+| `onedrive` | browser, through rclone; a session may ask for one | `--peer-folder`, optional, see [Peers](#peers) |
+| `proton` | username, password and two factor code, once | `--username`, the password and the code typed or read from `--secret-env` and `--code-env`, never stored by herrscher; `--peer-folder`, optional, see [Peers](#peers) |
+| `s3` | access key | `--access-key`, `--region`, `--endpoint`, `--provider` (AWS by default), the secret typed or read from `--secret-env`; `--peer-folder`, optional, see [Peers](#peers) |
+| `r2` | access key | `--account`, `--access-key`, the secret typed or read from `--secret-env`; `--peer-folder`, optional, see [Peers](#peers) |
 
 ## Operations
 
@@ -35,6 +35,29 @@ compiles the plugin in.
 | `drive ls <drive> [path]` | read | one level of a folder, 1000 entries at most |
 | `drive read <drive> <path> [--to file]` | read | the file, streamed, 64 MiB at most |
 | `drive write <drive> <path> --from file` | write | sends a file, 64 MiB at most |
+
+## Peers
+
+A drive can offer one folder to the peers of herrscher, named by `--peer-folder`
+(for example `Herrscher/Deposits`). The folder is a relative path inside the
+drive: no leading slash, no `..`, no `.`, no empty segment, no backslash. A drive
+without a peer folder offers nothing, and every peer deposit into it is refused.
+A wrong peer folder is refused when the drive is built.
+
+A peer deposit writes one new file into a folder of the offered folder:
+
+- the folder must already exist; the plugin never creates it;
+- a file of the same name already there is never overwritten;
+- the file is written with the size the peer announced; content of another
+  length is removed again and nothing is kept;
+- the reference returned is the path relative to the offered folder;
+- a failure before rclone starts the upload is reported as not sent; a failure
+  after it started is reported as outcome unknown, and the plugin never retries it;
+- deposits into one drive are serialised by `deposit-<drive>.lock` in the drive
+  directory. The lock does not cover another tool writing the same name at the
+  same moment: the size check may then remove a file that tool wrote;
+- on Google Drive the plugin passes `RCLONE_DRIVE_SKIP_SHORTCUTS=true`, so
+  shortcuts are skipped and a deposit cannot follow one out of the offered folder.
 
 ## Desktop interface
 
