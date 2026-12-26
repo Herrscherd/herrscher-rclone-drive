@@ -94,8 +94,19 @@ cat)
 	printf 'end cat\n' >>"$FAKE_RCLONE_LOG"
 	;;
 rcat)
+	if [ -n "$FAKE_RCLONE_WRITE_HOLD" ]; then
+		: >"$FAKE_RCLONE_WRITE_HOLD.started"
+		while [ ! -e "$FAKE_RCLONE_WRITE_HOLD" ]; do sleep 0.05; done
+	fi
+	if [ -n "$FAKE_RCLONE_FAIL" ]; then
+		echo "2026/01/01 00:00:00 ERROR : upload refused" >&2
+		exit 5
+	fi
 	mkdir -p "$(dirname "$path")"
 	cat >"$path"
+	;;
+deletefile)
+	rm -f "$path"
 	;;
 authorize)
 	echo "2026/01/01 00:00:00 NOTICE: Please go to the following link: http://127.0.0.1:53682/auth?state=fakestate" >&2

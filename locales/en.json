@@ -95,6 +95,11 @@
     "other": "the address of the Proton account"
   },
   {
+    "id": "rclonedrive.setting.peer_folder",
+    "description": "Help of the setting peer-folder: the one folder of the drive that peers may deposit into",
+    "other": "Folder of the drive offered to peers: they deposit files in it and never above it; without it they get nothing"
+  },
+  {
     "id": "rclonedrive.setting.secret",
     "description": "Prompt for the secret access key, typed without echo",
     "other": "Secret access key"

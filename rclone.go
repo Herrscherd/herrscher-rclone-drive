@@ -291,6 +291,16 @@ func (r Rclone) deleteHeld(ctx context.Context, name string) error {
 	return r.runQuiet(ctx, "config delete", []string{askPasswordOff, rcloneConfigCmd, "delete", name})
 }
 
+// DeleteFile removes target under the shared lock, for a file a deposit left behind.
+func (r Rclone) DeleteFile(ctx context.Context, target string) error {
+	release, err := r.shared(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return r.runQuiet(ctx, "deletefile", []string{askPasswordOff, "deletefile", "--", target})
+}
+
 func (r Rclone) runQuiet(ctx context.Context, operation string, args []string) error {
 	cmd := r.prepare(ctx, args)
 	errOut := &tailBuffer{limit: stderrBytes}
