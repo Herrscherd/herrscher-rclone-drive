@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	github.com/Herrscherd/herrscher-contracts v0.144.0
-	github.com/Herrscherd/herrscher-rclone-drive/driveapi v0.0.0-20261229222004-b38e1df7fe36
+	github.com/Herrscherd/herrscher-rclone-drive/driveapi v0.1.0
 	golang.org/x/sys v0.50.0
 )
 
