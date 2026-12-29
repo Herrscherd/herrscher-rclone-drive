@@ -262,6 +262,8 @@ func TestADepositWaitsForTheOneUnderWayThenFindsItsFile(t *testing.T) {
 	case <-waiting.waits:
 	case err := <-queued:
 		t.Fatalf("queued deposit ended while another runs: %v", err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the queued deposit never waited for the lock")
 	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
