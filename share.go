@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"strings"
@@ -25,6 +26,9 @@ const (
 	keyShareDuplicate    = "rclonedrive.error.share_duplicate"
 	keyShareUnchecked    = "rclonedrive.error.share_unchecked"
 	keyShareRefused      = "rclonedrive.error.share_refused"
+	keyShareForbidden    = "rclonedrive.error.share_forbidden"
+	keyDumpTooLarge      = "rclonedrive.error.dump_too_large"
+	paramName            = "Name"
 	keyDriveRefused      = "rclonedrive.error.drive_refused"
 	keyDriveNoAnswer     = "rclonedrive.error.drive_no_answer"
 	keyDriveTooManyPages = "rclonedrive.error.drive_too_many_pages"
@@ -105,11 +109,11 @@ func (s *peerShare) Unshare(ctx context.Context, shared driveapi.Shared) error {
 	}
 	driveID, err := s.fileID(ctx, shared.File)
 	if err != nil {
-		return err
+		return unshareBlocked(addresses, err)
 	}
 	client, err := s.client(ctx)
 	if err != nil {
-		return err
+		return unshareBlocked(addresses, err)
 	}
 	return unshareError(client.Unshare(ctx, driveID, addresses))
 }
@@ -129,15 +133,24 @@ func (s *peerShare) fileID(ctx context.Context, file driveapi.StoredFile) (strin
 	if item.ID == "" {
 		return "", errShareNoID
 	}
-	if err := s.uniqueName(ctx, path.Join(s.offered, ref.String())); err != nil {
+	if err := s.uniqueChain(ctx, ref.String()); err != nil {
 		return "", err
 	}
 	return item.ID, nil
 }
 
-func (s *peerShare) uniqueName(ctx context.Context, relative string) error {
-	folder, name := path.Split(relative)
-	items, truncated, err := s.drive.runner.List(ctx, s.drive.name+":"+strings.TrimSuffix(folder, "/"), shareNameLimit)
+func (s *peerShare) uniqueChain(ctx context.Context, ref string) error {
+	segments := strings.Split(path.Join(s.offered, ref), "/")
+	for depth := range segments {
+		if err := s.uniqueName(ctx, path.Join(segments[:depth]...), segments[depth]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *peerShare) uniqueName(ctx context.Context, parent, name string) error {
+	items, truncated, err := s.drive.runner.List(ctx, s.drive.name+":"+parent, shareNameLimit)
 	if err != nil {
 		return err
 	}
@@ -151,17 +164,21 @@ func (s *peerShare) uniqueName(ctx context.Context, relative string) error {
 		}
 	}
 	if count > 1 {
-		return duplicateError(count)
+		return duplicateError(count, name)
 	}
 	return nil
 }
 
-func duplicateError(count int) error {
+func duplicateError(count int, name string) error {
 	return &messageError{
 		key:    keyShareDuplicate,
-		text:   fmt.Sprintf("the folder holds %d files of that name: nothing was changed", count),
-		params: map[string]any{paramCount: count},
+		text:   fmt.Sprintf("the folder holds %d entries named %s: nothing was changed", count, name),
+		params: map[string]any{paramCount: count, paramName: name},
 	}
+}
+
+func unshareBlocked(addresses []string, cause error) error {
+	return unshareError(&gdrive.RemainingError{Addresses: addresses, Cause: cause})
 }
 
 func (s *peerShare) client(ctx context.Context) (*gdrive.Client, error) {
@@ -219,9 +236,13 @@ func driveFailure(err error) error {
 	}
 	if refused, ok := errors.AsType[*driveapi.AddressRefusedError](err); ok {
 		code := statusCodeOf(err)
+		key, text := keyShareRefused, fmt.Sprintf("the drive refused the address %s (HTTP %d): nothing more was shared", refused.Address, code)
+		if code == http.StatusForbidden {
+			key, text = keyShareForbidden, fmt.Sprintf("the drive refused to share with %s (HTTP %d): the account may lack the right to share this file, nothing more was shared", refused.Address, code)
+		}
 		return &messageError{
-			key:    keyShareRefused,
-			text:   fmt.Sprintf("the drive refused to share with %s (HTTP %d): nothing more was shared", refused.Address, code),
+			key:    key,
+			text:   text,
 			params: map[string]any{paramAddress: refused.Address, paramCode: code},
 			cause:  err,
 		}

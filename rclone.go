@@ -36,6 +36,7 @@ const (
 	exitFileNotFound   = 4
 	rcloneWaitDelay    = 5 * time.Second
 	versionOutputBytes = 4 << 10
+	dumpOutputBytes    = 1 << 20
 	logPrefixFields    = 3
 	logDateSlashes     = 2
 	rcloneLockSuffix   = ".lock"
@@ -275,13 +276,38 @@ func (r Rclone) Dump(ctx context.Context) ([]byte, error) {
 	defer release()
 	cmd := r.prepare(ctx, []string{askPasswordOff, rcloneConfigCmd, "dump"})
 	cmd.Stdin = bytes.NewReader(nil)
-	var out bytes.Buffer
+	out := &boundedBuffer{limit: dumpOutputBytes}
 	errOut := &tailBuffer{limit: stderrBytes}
-	cmd.Stdout, cmd.Stderr = &out, errOut
+	cmd.Stdout, cmd.Stderr = out, errOut
 	if runErr := cmd.Run(); runErr != nil {
 		return nil, rcloneFailure("config dump", runErr, errOut.String())
 	}
-	return out.Bytes(), nil
+	return out.result()
+}
+
+var errDumpTooLarge = &messageError{key: keyDumpTooLarge, text: "rclone's configuration is too large for the connector to read: nothing was changed"}
+
+type boundedBuffer struct {
+	data     []byte
+	limit    int
+	exceeded bool
+}
+
+func (b *boundedBuffer) Write(chunk []byte) (int, error) {
+	written := len(chunk)
+	if room := b.limit - len(b.data); written > room {
+		b.exceeded = true
+		chunk = chunk[:room]
+	}
+	b.data = append(b.data, chunk...)
+	return written, nil
+}
+
+func (b *boundedBuffer) result() ([]byte, error) {
+	if b.exceeded {
+		return nil, errDumpTooLarge
+	}
+	return b.data, nil
 }
 
 // Version is the first line of rclone version.

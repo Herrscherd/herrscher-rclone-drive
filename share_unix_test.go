@@ -18,6 +18,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-rclone-drive/driveapi"
 	"github.com/Herrscherd/herrscher-rclone-drive/internal/fakerclone"
+	"github.com/Herrscherd/herrscher-rclone-drive/internal/gdrive"
 )
 
 const shareFile = "a.md"
@@ -194,8 +195,8 @@ func TestAFileWithTheNameOfAnotherIsRefusedBeforeAnyWrite(t *testing.T) {
 		t.Fatalf("posts = %d, want none", setup.stub.posts)
 	}
 	err = setup.share.Unshare(t.Context(), driveapi.Shared{File: driveapi.StoredFile{Ref: shareFile}, Grants: []driveapi.Grant{{Address: "bob@example.test"}}})
-	if keyOf(err) != keyShareDuplicate {
-		t.Fatalf("unshare err = %v, want the duplicate-name refusal", err)
+	if keyOf(err) != keyUnsharePending {
+		t.Fatalf("unshare err = %v, want the pending-removal message naming bob", err)
 	}
 }
 
@@ -210,5 +211,62 @@ func TestAFolderTooLongToCheckIsRefusedBeforeAnyWrite(t *testing.T) {
 	}
 	if setup.stub.posts != 0 {
 		t.Fatalf("posts = %d, want none", setup.stub.posts)
+	}
+}
+
+func TestAHomonymAboveTheFileIsRefusedBeforeAnyWrite(t *testing.T) {
+	setup := newShareSetup(t)
+	setup.fake.Put(t, "gdrive", "Depot/sub/a.md", "hello")
+	t.Setenv("FAKE_RCLONE_DUP", "sub")
+	_, err := shareOf(t, setup.share, "sub/a.md", "bob@example.test")
+	if keyOf(err) != keyShareDuplicate {
+		t.Fatalf("err = %v, want the duplicate-name refusal on a parent folder", err)
+	}
+	if setup.stub.posts != 0 {
+		t.Fatalf("posts = %d, want none", setup.stub.posts)
+	}
+}
+
+func TestAHomonymOfTheOfferedFolderIsRefusedBeforeAnyWrite(t *testing.T) {
+	setup := newShareSetup(t)
+	t.Setenv("FAKE_RCLONE_DUP", "Depot")
+	_, err := shareOf(t, setup.share, shareFile, "bob@example.test")
+	if keyOf(err) != keyShareDuplicate {
+		t.Fatalf("err = %v, want the duplicate-name refusal on the offered folder", err)
+	}
+	if setup.stub.posts != 0 {
+		t.Fatalf("posts = %d, want none", setup.stub.posts)
+	}
+}
+
+func TestAnUnshareBlockedBeforeAnyRemovalNamesEveryAddress(t *testing.T) {
+	grants := []driveapi.Grant{{Address: "bob@example.test"}, {Address: "carol@example.test"}}
+	t.Run("homonym", func(t *testing.T) {
+		setup := newShareSetup(t)
+		t.Setenv("FAKE_RCLONE_DUP", shareFile)
+		err := setup.share.Unshare(t.Context(), driveapi.Shared{File: driveapi.StoredFile{Ref: shareFile}, Grants: grants})
+		assertUnshareBlocked(t, err, keyShareDuplicate)
+	})
+	t.Run("no token", func(t *testing.T) {
+		setup := newShareSetup(t)
+		if err := os.WriteFile(setup.share.drive.runner.config, []byte("[other]\ntype = drive\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		err := setup.share.Unshare(t.Context(), driveapi.Shared{File: driveapi.StoredFile{Ref: shareFile}, Grants: grants})
+		assertUnshareBlocked(t, err, keyNoSignIn)
+	})
+}
+
+func assertUnshareBlocked(t *testing.T, err error, causeKey string) {
+	t.Helper()
+	remaining, ok := errors.AsType[*gdrive.RemainingError](err)
+	if keyOf(err) != keyUnsharePending || !ok {
+		t.Fatalf("err = %v, want the pending-removal message naming the addresses", err)
+	}
+	if !strings.Contains(err.Error(), "bob@example.test, carol@example.test") {
+		t.Fatalf("err = %q, want every address named", err)
+	}
+	if keyOf(remaining.Cause) != causeKey {
+		t.Fatalf("cause = %v, want the cause %s kept", remaining.Cause, causeKey)
 	}
 }

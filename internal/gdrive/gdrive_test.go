@@ -434,3 +434,18 @@ func TestUnshareOfNothingCallsNothing(t *testing.T) {
 		t.Fatalf("hits = %d, want none", fake.hits)
 	}
 }
+
+func TestAListingLongerThanThePageLimitIsRefusedBeforeAnyGrant(t *testing.T) {
+	fake, client := newFakeDrive(t)
+	fake.pageSize = 1
+	for index := range 1001 {
+		fake.perms = append(fake.perms, reader(fmt.Sprintf("p-%d", index), fmt.Sprintf("user%d@example.test", index)))
+	}
+	_, err := share(t, client, "bob@example.test")
+	if !errors.Is(err, ErrTooManyPages) {
+		t.Fatalf("err = %v, want ErrTooManyPages", err)
+	}
+	if fake.posted {
+		t.Fatal("a grant was written although the permissions were not read in full")
+	}
+}

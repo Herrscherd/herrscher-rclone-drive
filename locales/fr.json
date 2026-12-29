@@ -231,8 +231,8 @@
   },
   {
     "id": "rclonedrive.error.share_duplicate",
-    "description": "Erreur pour un fichier dont le nom est porté par plusieurs fichiers de son dossier",
-    "other": "le dossier contient {{.Count}} fichiers de ce nom : rien n'a été modifié"
+    "description": "Erreur pour un niveau du chemin portant plusieurs entrées de même nom",
+    "other": "le dossier contient {{.Count}} entrées nommées {{.Name}} : rien n'a été modifié"
   },
   {
     "id": "rclonedrive.error.share_unchecked",
@@ -241,8 +241,8 @@
   },
   {
     "id": "rclonedrive.error.share_refused",
-    "description": "Erreur pour une adresse que le lecteur a refusée pendant un partage",
-    "other": "le lecteur a refusé le partage avec {{.Address}} (HTTP {{.Code}}) : rien d'autre n'a été partagé"
+    "description": "Erreur pour une adresse que le lecteur a refusée (HTTP 400) pendant un partage",
+    "other": "le lecteur a refusé l'adresse {{.Address}} (HTTP {{.Code}}) : rien d'autre n'a été partagé"
   },
   {
     "id": "rclonedrive.error.drive_refused",
@@ -258,5 +258,15 @@
     "id": "rclonedrive.error.drive_too_many_pages",
     "description": "Erreur pour une liste de permissions plus longue que ce que le connecteur lit",
     "other": "le lecteur liste plus de permissions que le connecteur n'en lit : rien n'a été partagé"
+  },
+  {
+    "id": "rclonedrive.error.share_forbidden",
+    "description": "Erreur pour une adresse refusée par le lecteur avec HTTP 403, qui peut venir du droit de partage du compte",
+    "other": "le lecteur a refusé le partage avec {{.Address}} (HTTP {{.Code}}) : le compte n'a peut-être pas le droit de partager ce fichier, rien d'autre n'a été partagé"
+  },
+  {
+    "id": "rclonedrive.error.dump_too_large",
+    "description": "Erreur pour une configuration de rclone plus longue que ce que le connecteur lit",
+    "other": "la configuration de rclone est trop grande pour être lue par le connecteur : rien n'a été modifié"
   }
 ]

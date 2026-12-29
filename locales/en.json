@@ -231,8 +231,8 @@
   },
   {
     "id": "rclonedrive.error.share_duplicate",
-    "description": "Error for a file whose name is held by more than one file of its folder",
-    "other": "the folder holds {{.Count}} files of that name: nothing was changed"
+    "description": "Error for a path level holding more than one entry of the same name",
+    "other": "the folder holds {{.Count}} entries named {{.Name}}: nothing was changed"
   },
   {
     "id": "rclonedrive.error.share_unchecked",
@@ -241,8 +241,8 @@
   },
   {
     "id": "rclonedrive.error.share_refused",
-    "description": "Error for a share the drive refused for one address during a share",
-    "other": "the drive refused to share with {{.Address}} (HTTP {{.Code}}): nothing more was shared"
+    "description": "Error for an address the drive refused (HTTP 400) during a share",
+    "other": "the drive refused the address {{.Address}} (HTTP {{.Code}}): nothing more was shared"
   },
   {
     "id": "rclonedrive.error.drive_refused",
@@ -258,5 +258,15 @@
     "id": "rclonedrive.error.drive_too_many_pages",
     "description": "Error for a permissions listing longer than the connector reads",
     "other": "the drive lists more permissions than the connector reads: nothing was shared"
+  },
+  {
+    "id": "rclonedrive.error.share_forbidden",
+    "description": "Error for an address the drive refused with HTTP 403, which may come from the account's right to share",
+    "other": "the drive refused to share with {{.Address}} (HTTP {{.Code}}): the account may lack the right to share this file, nothing more was shared"
+  },
+  {
+    "id": "rclonedrive.error.dump_too_large",
+    "description": "Error for a configuration dump longer than the connector reads",
+    "other": "rclone's configuration is too large for the connector to read: nothing was changed"
   }
 ]

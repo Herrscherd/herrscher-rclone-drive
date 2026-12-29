@@ -133,10 +133,32 @@ func TestTheDriveFailuresKeepTheirCauseAndAKey(t *testing.T) {
 	if err := driveFailure(gdrive.ErrTooManyPages); keyOf(err) != keyDriveTooManyPages || !errors.Is(err, gdrive.ErrTooManyPages) {
 		t.Fatalf("pages: err = %v, want keyDriveTooManyPages", err)
 	}
-	cause := &gdrive.StatusError{Op: "the grant", Code: http.StatusForbidden}
-	err := driveFailure(fmt.Errorf("%w: %w", &driveapi.AddressRefusedError{Address: "bob@example.test"}, cause))
-	if keyOf(err) != keyShareRefused || !strings.Contains(err.Error(), "bob@example.test") || !strings.Contains(err.Error(), "403") || !errors.Is(err, cause) {
-		t.Fatalf("refusal: err = %v, want keyShareRefused naming the address and 403", err)
+	badAddress := &gdrive.StatusError{Op: "the grant", Code: http.StatusBadRequest}
+	err := driveFailure(fmt.Errorf("%w: %w", &driveapi.AddressRefusedError{Address: "bob@example.test"}, badAddress))
+	if keyOf(err) != keyShareRefused || !strings.Contains(err.Error(), "bob@example.test") || !strings.Contains(err.Error(), "400") || !errors.Is(err, badAddress) {
+		t.Fatalf("400: err = %v, want keyShareRefused naming the address and 400", err)
+	}
+	forbidden := &gdrive.StatusError{Op: "the grant", Code: http.StatusForbidden}
+	err = driveFailure(fmt.Errorf("%w: %w", &driveapi.AddressRefusedError{Address: "bob@example.test"}, forbidden))
+	if keyOf(err) != keyShareForbidden || !strings.Contains(err.Error(), "bob@example.test") || !strings.Contains(err.Error(), "403") || !errors.Is(err, forbidden) {
+		t.Fatalf("403: err = %v, want keyShareForbidden naming the address and 403", err)
+	}
+}
+
+func TestTheConfigDumpIsReadUpToItsBound(t *testing.T) {
+	fits := &boundedBuffer{limit: 4}
+	if _, err := fits.Write([]byte("abcd")); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := fits.result(); err != nil || string(data) != "abcd" {
+		t.Fatalf("fits: data = %q, err = %v, want the whole dump", data, err)
+	}
+	over := &boundedBuffer{limit: 4}
+	if _, err := over.Write([]byte("abcdef")); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := over.result(); keyOf(err) != keyDumpTooLarge || data != nil {
+		t.Fatalf("over: data = %q, err = %v, want keyDumpTooLarge and no partial dump", data, err)
 	}
 }
 
