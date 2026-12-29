@@ -228,5 +228,35 @@
     "id": "rclonedrive.error.unshare_pending",
     "description": "Error for an unshare that could not take back the access of some addresses",
     "other": "could not take back the access of {{.Addresses}}"
+  },
+  {
+    "id": "rclonedrive.error.share_duplicate",
+    "description": "Error for a file whose name is held by more than one file of its folder",
+    "other": "the folder holds {{.Count}} files of that name: nothing was changed"
+  },
+  {
+    "id": "rclonedrive.error.share_unchecked",
+    "description": "Error for a folder too long to check the name of a file in it",
+    "other": "the folder holds too many entries to check the name of the file: nothing was changed"
+  },
+  {
+    "id": "rclonedrive.error.share_refused",
+    "description": "Error for a share the drive refused for one address during a share",
+    "other": "the drive refused to share with {{.Address}} (HTTP {{.Code}}): nothing more was shared"
+  },
+  {
+    "id": "rclonedrive.error.drive_refused",
+    "description": "Error for a request the drive refused, with its HTTP status",
+    "other": "the drive refused the request (HTTP {{.Code}})"
+  },
+  {
+    "id": "rclonedrive.error.drive_no_answer",
+    "description": "Error for a request the drive did not answer at all",
+    "other": "the drive did not answer: check the connection and try again"
+  },
+  {
+    "id": "rclonedrive.error.drive_too_many_pages",
+    "description": "Error for a permissions listing longer than the connector reads",
+    "other": "the drive lists more permissions than the connector reads: nothing was shared"
   }
 ]

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"path"
 	"strings"
@@ -13,15 +14,25 @@ import (
 )
 
 const (
-	keyShareFolder     = "rclonedrive.error.share_folder"
-	keyShareNoID       = "rclonedrive.error.share_no_id"
-	keyShareNoLink     = "rclonedrive.error.share_no_link"
-	keyShareLinkUnsafe = "rclonedrive.error.share_link_unsafe"
-	keyNoSignIn        = "rclonedrive.error.no_access_token"
-	keyReconnect       = "rclonedrive.error.reconnect"
-	keyUnsharePending  = "rclonedrive.error.unshare_pending"
-	paramAddresses     = "Addresses"
-	unauthorized       = 401
+	keyShareFolder       = "rclonedrive.error.share_folder"
+	keyShareNoID         = "rclonedrive.error.share_no_id"
+	keyShareNoLink       = "rclonedrive.error.share_no_link"
+	keyShareLinkUnsafe   = "rclonedrive.error.share_link_unsafe"
+	keyNoSignIn          = "rclonedrive.error.no_access_token"
+	keyReconnect         = "rclonedrive.error.reconnect"
+	keyUnsharePending    = "rclonedrive.error.unshare_pending"
+	paramAddresses       = "Addresses"
+	keyShareDuplicate    = "rclonedrive.error.share_duplicate"
+	keyShareUnchecked    = "rclonedrive.error.share_unchecked"
+	keyShareRefused      = "rclonedrive.error.share_refused"
+	keyDriveRefused      = "rclonedrive.error.drive_refused"
+	keyDriveNoAnswer     = "rclonedrive.error.drive_no_answer"
+	keyDriveTooManyPages = "rclonedrive.error.drive_too_many_pages"
+	paramCode            = "Code"
+	paramCount           = "Count"
+	paramAddress         = "Address"
+	shareNameLimit       = 1000
+	unauthorized         = 401
 )
 
 var (
@@ -30,6 +41,7 @@ var (
 	errShareNoLink     = &messageError{key: keyShareNoLink, text: "the drive gave the file no link: nothing was shared"}
 	errShareLinkUnsafe = &messageError{key: keyShareLinkUnsafe, text: "the link the drive gave is not an https link of Google: nothing was shared"}
 	errNoAccessToken   = &messageError{key: keyNoSignIn, text: "rclone holds no access token for the drive: sign in to it again"}
+	errShareUnchecked  = &messageError{key: keyShareUnchecked, text: "the folder holds too many entries to check the name of the file: nothing was changed"}
 )
 
 var _ driveapi.Sharer = (*peerShare)(nil)
@@ -67,14 +79,14 @@ func (s *peerShare) Share(ctx context.Context, request driveapi.ShareRequest) (d
 	}
 	raw, err := client.Link(ctx, driveID)
 	if err != nil {
-		return driveapi.Shared{}, unsent(reconnectable(err))
+		return driveapi.Shared{}, unsent(driveFailure(err))
 	}
 	link, err := checkedLink(raw)
 	if err != nil {
 		return driveapi.Shared{}, unsent(err)
 	}
 	grants, err := client.Share(ctx, driveID, request.Addresses())
-	return driveapi.Shared{File: file, Link: link, Grants: grants}, reconnectable(err)
+	return driveapi.Shared{File: file, Link: link, Grants: grants}, driveFailure(err)
 }
 
 func (s *peerShare) Unshare(ctx context.Context, shared driveapi.Shared) error {
@@ -117,7 +129,39 @@ func (s *peerShare) fileID(ctx context.Context, file driveapi.StoredFile) (strin
 	if item.ID == "" {
 		return "", errShareNoID
 	}
+	if err := s.uniqueName(ctx, path.Join(s.offered, ref.String())); err != nil {
+		return "", err
+	}
 	return item.ID, nil
+}
+
+func (s *peerShare) uniqueName(ctx context.Context, relative string) error {
+	folder, name := path.Split(relative)
+	items, truncated, err := s.drive.runner.List(ctx, s.drive.name+":"+strings.TrimSuffix(folder, "/"), shareNameLimit)
+	if err != nil {
+		return err
+	}
+	if truncated {
+		return errShareUnchecked
+	}
+	count := 0
+	for _, item := range items {
+		if item.Name == name {
+			count++
+		}
+	}
+	if count > 1 {
+		return duplicateError(count)
+	}
+	return nil
+}
+
+func duplicateError(count int) error {
+	return &messageError{
+		key:    keyShareDuplicate,
+		text:   fmt.Sprintf("the folder holds %d files of that name: nothing was changed", count),
+		params: map[string]any{paramCount: count},
+	}
 }
 
 func (s *peerShare) client(ctx context.Context) (*gdrive.Client, error) {
@@ -169,18 +213,50 @@ func isGoogleHost(host string) bool {
 	return host == "google.com" || strings.HasSuffix(host, ".google.com")
 }
 
-func reconnectable(err error) error {
-	status, ok := errors.AsType[*gdrive.StatusError](err)
-	if !ok || status.Code != unauthorized {
+func driveFailure(err error) error {
+	if err == nil || errors.Is(err, driveapi.ErrOutcomeUnknown) {
 		return err
 	}
-	return &messageError{key: keyReconnect, text: "the drive refused the sign in: sign in to it again", cause: err}
+	if refused, ok := errors.AsType[*driveapi.AddressRefusedError](err); ok {
+		code := statusCodeOf(err)
+		return &messageError{
+			key:    keyShareRefused,
+			text:   fmt.Sprintf("the drive refused to share with %s (HTTP %d): nothing more was shared", refused.Address, code),
+			params: map[string]any{paramAddress: refused.Address, paramCode: code},
+			cause:  err,
+		}
+	}
+	if status, ok := errors.AsType[*gdrive.StatusError](err); ok {
+		if status.Code == unauthorized {
+			return &messageError{key: keyReconnect, text: "the drive refused the sign in: sign in to it again", cause: err}
+		}
+		return &messageError{
+			key:    keyDriveRefused,
+			text:   fmt.Sprintf("the drive refused the request (HTTP %d)", status.Code),
+			params: map[string]any{paramCode: status.Code},
+			cause:  err,
+		}
+	}
+	if _, ok := errors.AsType[*gdrive.NoAnswerError](err); ok {
+		return &messageError{key: keyDriveNoAnswer, text: "the drive did not answer: check the connection and try again", cause: err}
+	}
+	if errors.Is(err, gdrive.ErrTooManyPages) {
+		return &messageError{key: keyDriveTooManyPages, text: "the drive lists more permissions than the connector reads: nothing was shared", cause: err}
+	}
+	return err
+}
+
+func statusCodeOf(err error) int {
+	if status, ok := errors.AsType[*gdrive.StatusError](err); ok {
+		return status.Code
+	}
+	return 0
 }
 
 func unshareError(err error) error {
 	remaining, ok := errors.AsType[*gdrive.RemainingError](err)
 	if !ok {
-		return err
+		return driveFailure(err)
 	}
 	joined := strings.Join(remaining.Addresses, ", ")
 	return &messageError{

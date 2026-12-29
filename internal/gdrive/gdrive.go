@@ -28,6 +28,8 @@ const (
 	userType        = "user"
 	readerRole      = "reader"
 	badRequest      = http.StatusBadRequest
+	forbidden       = http.StatusForbidden
+	notFound        = http.StatusNotFound
 	serverFailure   = http.StatusInternalServerError
 	fieldsLink      = "webViewLink"
 	fieldsList      = "nextPageToken,permissions(id,type,role,emailAddress,permissionDetails(inherited))"
@@ -35,7 +37,8 @@ const (
 	queryAllDrives  = "true"
 )
 
-var errTooManyPages = errors.New("the drive lists more permissions pages than the connector reads")
+// ErrTooManyPages reports a permissions listing longer than the pages the client reads.
+var ErrTooManyPages = errors.New("the drive lists more permissions pages than the connector reads")
 
 // Client calls the Drive API with one access token. Endpoint is the address the calls go to; only the tests change it.
 type Client struct {
@@ -68,6 +71,20 @@ type StatusError struct {
 func (e *StatusError) Error() string {
 	return fmt.Sprintf("the drive refused %s with HTTP %d", e.Op, e.Code)
 }
+
+// NoAnswerError reports a call that got no answer from the API at all.
+type NoAnswerError struct {
+	Op    string
+	Cause error
+}
+
+// Error names the call and what stopped it.
+func (e *NoAnswerError) Error() string {
+	return fmt.Sprintf("the drive did not answer %s: %v", e.Op, e.Cause)
+}
+
+// Unwrap returns what stopped the call.
+func (e *NoAnswerError) Unwrap() error { return e.Cause }
 
 // RemainingError names the addresses whose access could not be taken back, with the cause of each failure.
 type RemainingError struct {
@@ -137,7 +154,7 @@ func (c *Client) Unshare(ctx context.Context, fileID string, addresses []string)
 		if !ok {
 			continue
 		}
-		if err := c.revoke(ctx, fileID, permission.ID); err != nil {
+		if err := c.revoke(ctx, fileID, permission.ID); err != nil && statusOf(err) != notFound {
 			remaining = append(remaining, address)
 			causes = append(causes, err)
 		}
@@ -190,7 +207,7 @@ func (c *Client) permissions(ctx context.Context, fileID string) ([]permission, 
 		}
 		page = listed.NextPageToken
 	}
-	return nil, errTooManyPages
+	return nil, ErrTooManyPages
 }
 
 func (c *Client) grant(ctx context.Context, fileID, address string) error {
@@ -208,8 +225,8 @@ func (c *Client) revoke(ctx context.Context, fileID, permissionID string) error 
 }
 
 func (c *Client) settleGrant(ctx context.Context, fileID, address string, cause error) (bool, error) {
-	if statusOf(cause) == badRequest {
-		return false, &driveapi.AddressRefusedError{Address: address}
+	if code := statusOf(cause); code == badRequest || code == forbidden {
+		return false, fmt.Errorf("%w: %w", &driveapi.AddressRefusedError{Address: address}, cause)
 	}
 	if !lostResponse(cause) {
 		return false, cause
@@ -243,7 +260,7 @@ func (c *Client) do(ctx context.Context, operation, method, path string, query u
 	}
 	response, err := c.http.Do(request)
 	if err != nil {
-		return fmt.Errorf("the drive did not answer %s: %w", operation, err)
+		return &NoAnswerError{Op: operation, Cause: err}
 	}
 	return reply(response, operation, out)
 }

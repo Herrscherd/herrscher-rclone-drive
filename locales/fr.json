@@ -228,5 +228,35 @@
     "id": "rclonedrive.error.unshare_pending",
     "description": "Erreur pour un retrait d'accès qui n'a pas pu reprendre l'accès de certaines adresses",
     "other": "n'a pas pu retirer l'accès de {{.Addresses}}"
+  },
+  {
+    "id": "rclonedrive.error.share_duplicate",
+    "description": "Erreur pour un fichier dont le nom est porté par plusieurs fichiers de son dossier",
+    "other": "le dossier contient {{.Count}} fichiers de ce nom : rien n'a été modifié"
+  },
+  {
+    "id": "rclonedrive.error.share_unchecked",
+    "description": "Erreur pour un dossier trop long pour vérifier le nom d'un fichier",
+    "other": "le dossier contient trop d'entrées pour vérifier le nom du fichier : rien n'a été modifié"
+  },
+  {
+    "id": "rclonedrive.error.share_refused",
+    "description": "Erreur pour une adresse que le lecteur a refusée pendant un partage",
+    "other": "le lecteur a refusé le partage avec {{.Address}} (HTTP {{.Code}}) : rien d'autre n'a été partagé"
+  },
+  {
+    "id": "rclonedrive.error.drive_refused",
+    "description": "Erreur pour une demande refusée par le lecteur, avec son statut HTTP",
+    "other": "le lecteur a refusé la demande (HTTP {{.Code}})"
+  },
+  {
+    "id": "rclonedrive.error.drive_no_answer",
+    "description": "Erreur pour une demande à laquelle le lecteur n'a pas répondu du tout",
+    "other": "le lecteur n'a pas répondu : vérifiez la connexion et réessayez"
+  },
+  {
+    "id": "rclonedrive.error.drive_too_many_pages",
+    "description": "Erreur pour une liste de permissions plus longue que ce que le connecteur lit",
+    "other": "le lecteur liste plus de permissions que le connecteur n'en lit : rien n'a été partagé"
   }
 ]

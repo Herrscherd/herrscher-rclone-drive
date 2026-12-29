@@ -72,6 +72,10 @@ kinds refuse it before any call is made.
 - The file is named by its path relative to the offered folder. A folder, a file
   without a Drive id, or a path outside the offered folder is refused, and nothing
   is sent.
+- Google Drive accepts two files with the same name in one folder. The folder is
+  listed before any write: if another file of the folder has the same name, or the
+  folder is too long to list in full (more than 1000 entries), the share and the
+  unshare are refused and nothing is sent.
 - The link given back is the web link Drive gives the file. It must be `https` on
   `google.com`; any other link is refused before a grant is written.
 - Each address gets a `reader` permission for a user, with
@@ -82,17 +86,24 @@ kinds refuse it before any call is made.
 - The access token is read from `rclone config dump`, under the shared lock, and
   sent only to `https://www.googleapis.com`. Redirects are not followed, so the
   token never goes to another host. A rejected token asks the operator to sign in
-  to the drive again.
-- A grant Google refuses with HTTP 400 stops the share and names the address. The
-  grants made before it are returned with the error.
+  to the drive again, unless the outcome of a write is already unknown: that
+  outcome keeps its own message.
+- A grant Google refuses with HTTP 400 or 403 (for example by domain policy) stops
+  the share and names the address and the HTTP code. The grants made before it are
+  returned with the error.
 - When a grant gets no answer, or a 5xx, the plugin reads the file's permissions
   again: an address there counts as granted; an address not there is reported as
   not granted; if that reading fails too, the outcome is reported as unknown. A
   failed grant is never retried.
 - Unsharing takes back the direct reader permission of each address. A reader
   access held by hand on the same address is taken back too. Inherited access is
-  left alone. A removal that fails does not stop the others, and the error names
-  the addresses still shared.
+  left alone. A removal answered with HTTP 404 means the access is already gone:
+  it is not a failure, and the address is not listed as still shared. A removal
+  that fails does not stop the others, and the error names the addresses still
+  shared.
+- The messages the operator reads (refusals, missing link, duplicate name, no
+  answer, too many permissions) come from the French and English catalogue. The
+  causes kept under them stay the Google errors, for `errors.Is` and `errors.As`.
 
 ## Desktop interface
 

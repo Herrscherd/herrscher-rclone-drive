@@ -4,6 +4,7 @@ package rclonedrive
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -179,5 +180,35 @@ func TestAnUnshareNeedsAStoredFileAndNamedAddresses(t *testing.T) {
 	}
 	if err := setup.share.Unshare(t.Context(), driveapi.Shared{File: driveapi.StoredFile{Ref: shareFile}, Grants: []driveapi.Grant{{}}}); !errors.Is(err, driveapi.ErrInvalidAddress) {
 		t.Errorf("empty address: err = %v, want ErrInvalidAddress", err)
+	}
+}
+
+func TestAFileWithTheNameOfAnotherIsRefusedBeforeAnyWrite(t *testing.T) {
+	setup := newShareSetup(t)
+	t.Setenv("FAKE_RCLONE_DUP", shareFile)
+	_, err := shareOf(t, setup.share, shareFile, "bob@example.test")
+	if keyOf(err) != keyShareDuplicate {
+		t.Fatalf("err = %v, want the duplicate-name refusal", err)
+	}
+	if setup.stub.posts != 0 {
+		t.Fatalf("posts = %d, want none", setup.stub.posts)
+	}
+	err = setup.share.Unshare(t.Context(), driveapi.Shared{File: driveapi.StoredFile{Ref: shareFile}, Grants: []driveapi.Grant{{Address: "bob@example.test"}}})
+	if keyOf(err) != keyShareDuplicate {
+		t.Fatalf("unshare err = %v, want the duplicate-name refusal", err)
+	}
+}
+
+func TestAFolderTooLongToCheckIsRefusedBeforeAnyWrite(t *testing.T) {
+	setup := newShareSetup(t)
+	for index := range shareNameLimit {
+		setup.fake.Put(t, "gdrive", fmt.Sprintf("Depot/f%04d.md", index), "x")
+	}
+	_, err := shareOf(t, setup.share, shareFile, "bob@example.test")
+	if keyOf(err) != keyShareUnchecked {
+		t.Fatalf("err = %v, want the unchecked-folder refusal", err)
+	}
+	if setup.stub.posts != 0 {
+		t.Fatalf("posts = %d, want none", setup.stub.posts)
 	}
 }

@@ -3,6 +3,9 @@ package rclonedrive
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -10,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/connector"
 
 	"github.com/Herrscherd/herrscher-rclone-drive/driveapi"
+	"github.com/Herrscherd/herrscher-rclone-drive/internal/gdrive"
 )
 
 func TestOnlyAGoogleDriveSharesAndTheOtherKindsRefuseBeforeAnyCall(t *testing.T) {
@@ -95,4 +99,49 @@ func TestAnErrorOfTheTokenNamesNoTokenValue(t *testing.T) {
 
 func peerSettings(string) contracts.PluginConfig {
 	return contracts.PluginConfig{Settings: map[string]string{settingPeerFolder: "Depot", settingAccessKey: "AKID", settingAccount: "account", settingUsername: "someone"}}
+}
+
+func keyOf(err error) string {
+	failure, ok := errors.AsType[*messageError](err)
+	if !ok {
+		return ""
+	}
+	return failure.key
+}
+
+func TestAnOutcomeUnknownKeepsItsMessage(t *testing.T) {
+	err := driveFailure(fmt.Errorf("%w: %w", driveapi.ErrOutcomeUnknown, &gdrive.StatusError{Op: "the permissions", Code: http.StatusUnauthorized}))
+	if !errors.Is(err, driveapi.ErrOutcomeUnknown) {
+		t.Fatalf("err = %v, want ErrOutcomeUnknown kept", err)
+	}
+	if strings.Contains(err.Error(), "sign in") {
+		t.Fatalf("err = %q, the sign-in message replaced the outcome", err)
+	}
+}
+
+func TestTheDriveFailuresKeepTheirCauseAndAKey(t *testing.T) {
+	refused := &gdrive.StatusError{Op: "the permissions", Code: http.StatusInternalServerError}
+	if err := driveFailure(refused); keyOf(err) != keyDriveRefused || !errors.Is(err, refused) {
+		t.Fatalf("500: err = %v, want keyDriveRefused with its cause", err)
+	}
+	if err := driveFailure(&gdrive.StatusError{Op: "the permissions", Code: http.StatusUnauthorized}); keyOf(err) != keyReconnect {
+		t.Fatalf("401: err = %v, want keyReconnect", err)
+	}
+	if err := driveFailure(&gdrive.NoAnswerError{Op: "the permissions", Cause: io.EOF}); keyOf(err) != keyDriveNoAnswer || !errors.Is(err, io.EOF) {
+		t.Fatalf("no answer: err = %v, want keyDriveNoAnswer with its cause", err)
+	}
+	if err := driveFailure(gdrive.ErrTooManyPages); keyOf(err) != keyDriveTooManyPages || !errors.Is(err, gdrive.ErrTooManyPages) {
+		t.Fatalf("pages: err = %v, want keyDriveTooManyPages", err)
+	}
+	cause := &gdrive.StatusError{Op: "the grant", Code: http.StatusForbidden}
+	err := driveFailure(fmt.Errorf("%w: %w", &driveapi.AddressRefusedError{Address: "bob@example.test"}, cause))
+	if keyOf(err) != keyShareRefused || !strings.Contains(err.Error(), "bob@example.test") || !strings.Contains(err.Error(), "403") || !errors.Is(err, cause) {
+		t.Fatalf("refusal: err = %v, want keyShareRefused naming the address and 403", err)
+	}
+}
+
+func TestAnUnshareFailureIsTranslatedLikeAShare(t *testing.T) {
+	if err := unshareError(&gdrive.StatusError{Op: "the permissions", Code: http.StatusUnauthorized}); keyOf(err) != keyReconnect {
+		t.Fatalf("err = %v, want keyReconnect", err)
+	}
 }

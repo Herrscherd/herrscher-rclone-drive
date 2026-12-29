@@ -35,6 +35,8 @@ type fakeDrive struct {
 	lose              map[string]bool
 	loseIgnored       map[string]bool
 	failDelete        map[string]bool
+	forbid            map[string]bool
+	vanished          map[string]bool
 	failListAfterPost bool
 	posted            bool
 	hits              int
@@ -46,7 +48,7 @@ type fakeDrive struct {
 
 func newFakeDrive(t *testing.T) (*fakeDrive, *Client) {
 	t.Helper()
-	fake := &fakeDrive{token: testToken, link: testLink, refuse: make(map[string]bool), failPost: make(map[string]bool), lose: make(map[string]bool), loseIgnored: make(map[string]bool), failDelete: make(map[string]bool)}
+	fake := &fakeDrive{token: testToken, link: testLink, refuse: make(map[string]bool), failPost: make(map[string]bool), lose: make(map[string]bool), loseIgnored: make(map[string]bool), failDelete: make(map[string]bool), forbid: make(map[string]bool), vanished: make(map[string]bool)}
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
 	client := New(testToken)
@@ -125,6 +127,9 @@ func (f *fakeDrive) grant(w http.ResponseWriter, r *http.Request) {
 	case f.refuse[body.EmailAddress]:
 		w.WriteHeader(http.StatusBadRequest)
 		return
+	case f.forbid[body.EmailAddress]:
+		w.WriteHeader(http.StatusForbidden)
+		return
 	case f.failPost[body.EmailAddress]:
 		w.WriteHeader(http.StatusInternalServerError)
 		return
@@ -145,6 +150,10 @@ func (f *fakeDrive) revoke(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
 	if f.failDelete[id] {
 		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	if f.vanished[id] {
+		w.WriteHeader(http.StatusNotFound)
 		return
 	}
 	f.deletedIDs = append(f.deletedIDs, id)
@@ -390,6 +399,29 @@ func TestAFailedRemovalDoesNotStopTheOthersAndNamesWhatRemains(t *testing.T) {
 	}
 	if len(fake.deletedIDs) != 1 || fake.deletedIDs[0] != "p-2" {
 		t.Fatalf("deleted = %v, want erin removed after bob failed", fake.deletedIDs)
+	}
+}
+
+func TestAGrantRefusedWithForbiddenNamesTheAddressAndTheCode(t *testing.T) {
+	fake, client := newFakeDrive(t)
+	fake.forbid["bob@example.test"] = true
+	_, err := share(t, client, "bob@example.test")
+	refused, ok := errors.AsType[*driveapi.AddressRefusedError](err)
+	if !ok || refused.Address != "bob@example.test" {
+		t.Fatalf("err = %v, want an AddressRefusedError naming bob", err)
+	}
+	status, ok := errors.AsType[*StatusError](err)
+	if !ok || status.Code != http.StatusForbidden {
+		t.Fatalf("err = %v, want the HTTP 403 of the grant", err)
+	}
+}
+
+func TestAnAccessAlreadyGoneIsNotAFailure(t *testing.T) {
+	fake, client := newFakeDrive(t)
+	fake.perms = []permission{reader("p-1", "bob@example.test")}
+	fake.vanished["p-1"] = true
+	if err := client.Unshare(t.Context(), testFile, []string{"bob@example.test"}); err != nil {
+		t.Fatalf("err = %v, want nil: the access is already gone", err)
 	}
 }
 

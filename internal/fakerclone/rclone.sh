@@ -91,6 +91,9 @@ lsjson)
 		fi
 		sep=','
 	done
+	if [ -n "$FAKE_RCLONE_DUP" ]; then
+		printf '%s{"ID":"dup-%s","Path":"%s","Name":"%s","Size":1,"IsDir":false}' "$sep" "$FAKE_RCLONE_DUP" "$FAKE_RCLONE_DUP" "$FAKE_RCLONE_DUP"
+	fi
 	printf ']\n'
 	;;
 cat)
