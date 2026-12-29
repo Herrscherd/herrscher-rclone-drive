@@ -19,7 +19,7 @@ func TestTheCatalogHoldsEveryKeyTheConnectorNamesInEveryLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	conn := Connector()
-	keys := []string{"rclonedrive.ls.empty", "rclonedrive.ls.truncated", "rclonedrive.sign_in_starting", "rclonedrive.sign_in_link_note", "rclonedrive.health.remedy", keyContentSize, keyDepositTooLarge}
+	keys := []string{"rclonedrive.ls.empty", "rclonedrive.ls.truncated", "rclonedrive.sign_in_starting", "rclonedrive.sign_in_link_note", "rclonedrive.health.remedy", keyContentSize, keyDepositTooLarge, keyShareFolder, keyShareNoID, keyShareNoLink, keyShareLinkUnsafe, keyNoSignIn, keyReconnect, keyUnsharePending, keyShareDuplicate, keyShareUnchecked, keyShareRefused, keyDriveRefused, keyDriveNoAnswer, keyDriveTooManyPages, keyShareForbidden, keyDumpTooLarge}
 	for _, spec := range conn.Operations() {
 		keys = append(keys, spec.Help)
 		for _, param := range spec.Params {

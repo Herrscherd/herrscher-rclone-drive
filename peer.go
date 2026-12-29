@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-rclone-drive/driveapi"
 	"github.com/Herrscherd/herrscher-rclone-drive/internal/filelock"
+	"github.com/Herrscherd/herrscher-rclone-drive/internal/gdrive"
 
 	"github.com/Herrscherd/herrscher-contracts/connector"
 )
@@ -38,11 +39,13 @@ func peer(ctx context.Context, config connector.Config, secrets connector.Secret
 	if err != nil {
 		return nil, err
 	}
+	var sharer driveapi.Sharer = unsupportedShare{}
 	if config.Kind == kindGoogleDrive {
 		drive.runner = drive.runner.With([]string{skipShortcutsEnv})
+		sharer = &peerShare{drive: drive, offered: offered.String(), endpoint: gdrive.DefaultEndpoint}
 	}
 	lock := filepath.Join(config.Dir, depositLockPrefix+config.Instance.String()+depositLockSuffix)
-	return &peerDrive{drive: drive, offered: offered.String(), lock: lock}, nil
+	return &peerValue{peerDrive: &peerDrive{drive: drive, offered: offered.String(), lock: lock}, Sharer: sharer}, nil
 }
 
 func offeredFolder(config connector.Config) (driveapi.Folder, error) {

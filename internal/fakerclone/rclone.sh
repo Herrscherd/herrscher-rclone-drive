@@ -66,9 +66,9 @@ lsjson)
 			exit 1
 		fi
 		if [ -d "$path" ]; then
-			printf '{"Path":"","Name":"","Size":-1,"IsDir":true}\n'
+			printf '{"ID":"dir-id","Path":"","Name":"","Size":-1,"IsDir":true}\n'
 		elif [ -f "$path" ]; then
-			printf '{"Path":"%s","Name":"%s","Size":%s,"IsDir":false}\n' "$(basename "$path")" "$(basename "$path")" "$(wc -c <"$path" | tr -d ' ')"
+			printf '{"ID":"id-%s","Path":"%s","Name":"%s","Size":%s,"IsDir":false}\n' "$(basename "$path")" "$(basename "$path")" "$(basename "$path")" "$(wc -c <"$path" | tr -d ' ')"
 		else
 			echo "2026/01/01 00:00:00 NOTICE: Failed to lsjson: directory not found" >&2
 			exit 3
@@ -91,6 +91,9 @@ lsjson)
 		fi
 		sep=','
 	done
+	if [ -n "$FAKE_RCLONE_DUP" ]; then
+		printf '%s{"ID":"dup-%s","Path":"%s","Name":"%s","Size":1,"IsDir":false}' "$sep" "$FAKE_RCLONE_DUP" "$FAKE_RCLONE_DUP" "$FAKE_RCLONE_DUP"
+	fi
 	printf ']\n'
 	;;
 cat)
@@ -136,6 +139,10 @@ config)
 		if [ "$noninteractive" = 1 ]; then
 			printf '{"State":"*oauth-authorize,,,","Option":{"Name":"config_token","Default":""},"Error":""}\n'
 		fi
+		;;
+	dump)
+		name=$(sed -n 's/^\[\(.*\)\]$/\1/p' "$config" | head -n 1)
+		printf '{"%s":{"type":"drive","token":"%s"}}\n' "$name" "$(printf '{\\"access_token\\":\\"%s\\"}' "$FAKE_RCLONE_TOKEN")"
 		;;
 	update)
 		if [ "$state" = "*oauth-authorize,,," ]; then
