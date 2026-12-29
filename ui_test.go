@@ -9,28 +9,30 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher-contracts/ui"
 )
 
 const fileListEverySeconds = 300
 
 func declaredVerbs() []contracts.UIVerb {
-	plugin := pluginDeclaration()
-	family := plugin.Connector.Family()
-	owner := plugin.Manifest.Kind
+	declared := pluginDeclaration()
+	family := declared.Connector.Family()
+	owner := declared.Manifest.Kind
 	verbs := []contracts.UIVerb{{Path: []string{family, "list"}, Owner: owner, ReadOnly: true}}
-	for _, spec := range plugin.Connector.Operations() {
+	for _, spec := range declared.Connector.Operations() {
 		verbs = append(verbs, contracts.UIVerb{Path: []string{family, spec.Name}, Owner: owner, ReadOnly: spec.Effect == contracts.EffectRead})
 	}
 	return verbs
 }
 
-func loadInterface(plugin contracts.Plugin) (contracts.UIBundle, error) {
-	bundle, err := contracts.LoadUI(&plugin)
+func loadInterface(declared plugin.Plugin) (ui.Bundle, error) {
+	bundle, err := plugin.LoadUI(&declared)
 	if err != nil {
-		return contracts.UIBundle{}, err
+		return ui.Bundle{}, err
 	}
 	if err := bundle.CheckVerbs(declaredVerbs()); err != nil {
-		return contracts.UIBundle{}, err
+		return ui.Bundle{}, err
 	}
 	return bundle, nil
 }
@@ -46,7 +48,7 @@ func mutatedUI(t *testing.T, from, to string) fs.FS {
 		if err != nil {
 			return err
 		}
-		if name == contracts.UIDeclarationFile {
+		if name == ui.DeclarationFile {
 			text := string(data)
 			if !strings.Contains(text, from) {
 				t.Fatalf("ui.json holds no %q to mutate", from)
@@ -63,16 +65,16 @@ func mutatedUI(t *testing.T, from, to string) fs.FS {
 }
 
 func TestTheInterfaceLoadsAndItsVerbsAreDeclared(t *testing.T) {
-	plugin := pluginDeclaration()
-	if err := contracts.ValidateUI(&plugin); err != nil {
+	declared := pluginDeclaration()
+	if err := plugin.ValidateUI(&declared); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadInterface(plugin); err != nil {
+	if _, err := loadInterface(declared); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func bindingWithVerb(block *contracts.UIBlock, verb string) *contracts.UIBinding {
+func bindingWithVerb(block *ui.Block, verb string) *ui.Binding {
 	if block.Bind != nil && slices.Equal(block.Bind.Verb, []string{"drive", verb}) {
 		return block.Bind
 	}
@@ -109,18 +111,18 @@ func TestTheInterfaceRefusesABrokenDeclaration(t *testing.T) {
 		to   string
 		want error
 	}{
-		{name: "invalid ui.json", from: "{", to: "{{", want: contracts.ErrUIDeclaration},
-		{name: "unknown text key", from: `"rclonedrive.ui.rail.drive"`, to: `"rclonedrive.ui.rail.missing"`, want: contracts.ErrUIText},
-		{name: "view not declared", from: `"opens": "rclone-drive.drives"`, to: `"opens": "rclone-drive.nope"`, want: contracts.ErrUIOpens},
-		{name: "binding reads an undeclared verb", from: `"ls"]`, to: `"nope"]`, want: contracts.ErrUIVerb},
-		{name: "binding reads a writing verb", from: `"ls"]`, to: `"write"]`, want: contracts.ErrUIWrite},
-		{name: "binding refreshes too often", from: `"everySeconds": 300`, to: `"everySeconds": 1`, want: contracts.ErrUIBinding},
+		{name: "invalid ui.json", from: "{", to: "{{", want: ui.ErrDeclaration},
+		{name: "unknown text key", from: `"rclonedrive.ui.rail.drive"`, to: `"rclonedrive.ui.rail.missing"`, want: ui.ErrText},
+		{name: "view not declared", from: `"opens": "rclone-drive.drives"`, to: `"opens": "rclone-drive.nope"`, want: ui.ErrOpens},
+		{name: "binding reads an undeclared verb", from: `"ls"]`, to: `"nope"]`, want: ui.ErrVerb},
+		{name: "binding reads a writing verb", from: `"ls"]`, to: `"write"]`, want: ui.ErrWrite},
+		{name: "binding refreshes too often", from: `"everySeconds": 300`, to: `"everySeconds": 1`, want: ui.ErrBinding},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			plugin := pluginDeclaration()
-			plugin.UI = mutatedUI(t, tc.from, tc.to)
-			if _, err := loadInterface(plugin); !errors.Is(err, tc.want) {
+			declared := pluginDeclaration()
+			declared.UI = mutatedUI(t, tc.from, tc.to)
+			if _, err := loadInterface(declared); !errors.Is(err, tc.want) {
 				t.Fatalf("got %v, want %v", err, tc.want)
 			}
 		})

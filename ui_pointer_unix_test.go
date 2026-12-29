@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/ui"
 
 	"github.com/Herrscherd/herrscher-rclone-drive/internal/fakerclone"
 )
@@ -86,7 +86,7 @@ func checkParam(ref string, row any) error {
 	return resolvePointer(row, "/"+pointer)
 }
 
-func checkBlock(block *contracts.UIBlock, row any, emitted map[string]any) error {
+func checkBlock(block *ui.Block, row any, emitted map[string]any) error {
 	if block.Bind == nil {
 		return checkScope(block, row, emitted)
 	}
@@ -108,7 +108,7 @@ func checkBlock(block *contracts.UIBlock, row any, emitted map[string]any) error
 	return nil
 }
 
-func checkScope(block *contracts.UIBlock, row any, emitted map[string]any) error {
+func checkScope(block *ui.Block, row any, emitted map[string]any) error {
 	for _, field := range block.Fields {
 		if err := resolvePointer(row, field.Path); err != nil {
 			return fmt.Errorf("field %q: %w", field.Path, err)
@@ -122,7 +122,7 @@ func checkScope(block *contracts.UIBlock, row any, emitted map[string]any) error
 	return nil
 }
 
-func checkPointers(bundle contracts.UIBundle, emitted map[string]any) error {
+func checkPointers(bundle ui.Bundle, emitted map[string]any) error {
 	for index := range bundle.Declaration.Views {
 		view := &bundle.Declaration.Views[index]
 		if err := checkBlock(&view.Root, nil, emitted); err != nil {

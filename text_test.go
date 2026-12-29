@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/i18n/i18ntest"
 )
@@ -18,15 +18,15 @@ func TestTheCatalogHoldsEveryKeyTheConnectorNamesInEveryLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	connector := Connector()
+	conn := Connector()
 	keys := []string{"rclonedrive.ls.empty", "rclonedrive.ls.truncated", "rclonedrive.sign_in_starting", "rclonedrive.sign_in_link_note", "rclonedrive.health.remedy"}
-	for _, spec := range connector.Operations() {
+	for _, spec := range conn.Operations() {
 		keys = append(keys, spec.Help)
 		for _, param := range spec.Params {
 			keys = append(keys, param.Help)
 		}
 	}
-	for _, kind := range connector.Kinds() {
+	for _, kind := range conn.Kinds() {
 		keys = append(keys, kind.Help)
 		for _, setting := range kind.Settings {
 			keys = append(keys, setting.Help)
@@ -39,18 +39,18 @@ func TestTheCatalogHoldsEveryKeyTheConnectorNamesInEveryLanguage(t *testing.T) {
 	}
 }
 
-func listView(t *testing.T, items []Item) contracts.TextView {
+func listView(t *testing.T, items []Item) connector.TextView {
 	t.Helper()
 	raw, err := json.Marshal(items)
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, err := contracts.ParseScopedPath("Neublox")
+	path, err := connector.ParseScopedPath("Neublox")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return contracts.TextView{
-		Target: mustName(t, "gdrive"), Paths: map[string]contracts.ScopedPath{paramPath: path}, Data: raw,
+	return connector.TextView{
+		Target: mustName(t, "gdrive"), Paths: map[string]connector.ScopedPath{paramPath: path}, Data: raw,
 		Text: func(key string, params map[string]any) string { return fmt.Sprintf("%s %v", key, params) },
 	}
 }
@@ -78,7 +78,7 @@ func TestAListingReadsOneLinePerEntry(t *testing.T) {
 }
 
 func TestTheFoldersTheHostAnswersReadAsAListing(t *testing.T) {
-	raw, err := json.Marshal([]contracts.ConnectorScope{{Path: "Neublox", Name: "Neublox", IsDir: true}})
+	raw, err := json.Marshal([]connector.Scope{{Path: "Neublox", Name: "Neublox", IsDir: true}})
 	if err != nil {
 		t.Fatal(err)
 	}

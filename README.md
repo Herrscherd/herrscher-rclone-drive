@@ -6,7 +6,7 @@ Cloudflare R2) and its operations, and owns everything rclone needs to reach
 them. herrscher does the rest: the verbs, the self tools, the access of each
 agent, the approval of each write, the journal, the quotas and the local files.
 
-Category: connector. Port: `contracts.Connector`. Family: `drive`.
+Category: connector. Port: `connector.Connector`. Family: `drive`.
 
 ## Install
 
