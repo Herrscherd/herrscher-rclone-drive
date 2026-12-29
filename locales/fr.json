@@ -122,7 +122,7 @@
   {
     "id": "rclonedrive.error.deposit_too_large",
     "description": "Error for a deposit past the size a peer may put",
-    "other": "le fichier dépasse les 64 Mio d'un dépôt : rien n'a été envoyé"
+    "other": "le fichier dépasse les {{.MiB}} Mio d'un dépôt : rien n'a été envoyé"
   },
   {
     "id": "rclonedrive.ls.empty",

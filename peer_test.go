@@ -75,8 +75,8 @@ func TestThePeerFolderNeverReachesTheRcloneConfiguration(t *testing.T) {
 	typed := maps.Clone(settings)
 	typed[rcloneTypeSetting] = kindS3
 	configs := []connector.Config{{Kind: kindS3, Settings: contracts.PluginConfig{Settings: typed}}}
-	for _, kind := range kinds() {
-		configs = append(configs, connector.Config{Kind: kind.Name, Settings: contracts.PluginConfig{Settings: settings}})
+	for _, kind := range []string{kindS3, kindR2} {
+		configs = append(configs, connector.Config{Kind: kind, Settings: contracts.PluginConfig{Settings: settings}})
 	}
 	for _, config := range configs {
 		config.Instance = mustName(t, "drive")
@@ -84,7 +84,11 @@ func TestThePeerFolderNeverReachesTheRcloneConfiguration(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", config.Kind, err)
 		}
-		if env := strings.Join(drive.runner.env, "\n"); strings.Contains(env, offered) {
+		env := strings.Join(drive.runner.env, "\n")
+		if !strings.Contains(env, "AKID") {
+			t.Fatalf("%s: the configuration of rclone lacks the access key:\n%s", config.Kind, env)
+		}
+		if strings.Contains(env, offered) {
 			t.Errorf("%s: the configuration of rclone holds the peer folder:\n%s", config.Kind, env)
 		}
 	}

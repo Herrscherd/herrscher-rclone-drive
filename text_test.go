@@ -19,7 +19,7 @@ func TestTheCatalogHoldsEveryKeyTheConnectorNamesInEveryLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	conn := Connector()
-	keys := []string{"rclonedrive.ls.empty", "rclonedrive.ls.truncated", "rclonedrive.sign_in_starting", "rclonedrive.sign_in_link_note", "rclonedrive.health.remedy"}
+	keys := []string{"rclonedrive.ls.empty", "rclonedrive.ls.truncated", "rclonedrive.sign_in_starting", "rclonedrive.sign_in_link_note", "rclonedrive.health.remedy", keyContentSize, keyDepositTooLarge}
 	for _, spec := range conn.Operations() {
 		keys = append(keys, spec.Help)
 		for _, param := range spec.Params {
@@ -86,5 +86,18 @@ func TestTheFoldersTheHostAnswersReadAsAListing(t *testing.T) {
 	view.Data = raw
 	if text, err := listText(view); err != nil || text != "Neublox/" {
 		t.Fatalf("scopes = %q, %v, want the folder as a listing line", text, err)
+	}
+}
+
+func TestTheRefusalOfALargeDepositGivesTheCeilingInEachLanguage(t *testing.T) {
+	catalog, err := i18n.NewCatalog(nil, localeRoot{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for language, want := range map[i18n.Language]string{i18n.English: "64 MiB", i18n.French: "64 Mio"} {
+		text, err := catalog.Message(language, errDepositTooLarge.MessageKey(), errDepositTooLarge.MessageParams())
+		if err != nil || !strings.Contains(text, want) {
+			t.Errorf("%v refusal = %q, %v, want %q", language, text, err, want)
+		}
 	}
 }

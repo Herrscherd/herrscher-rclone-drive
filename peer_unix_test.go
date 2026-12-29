@@ -221,7 +221,7 @@ func TestTheShortcutOptionReachesRcloneOnGoogleDrive(t *testing.T) {
 	}
 }
 
-func TestADepositWaitsForTheOneUnderWay(t *testing.T) {
+func TestADepositWaitsForTheOneUnderWayThenFindsItsFile(t *testing.T) {
 	fake := fakerclone.Install(t)
 	fake.Put(t, "bucket", peerTestFolder+"/Dossier/keep.md", "")
 	hold := fake.HoldWrites(t)
@@ -234,19 +234,28 @@ func TestADepositWaitsForTheOneUnderWay(t *testing.T) {
 	}()
 	waitUntil(t, hold.Started)
 	before := len(fake.Runs(t))
+	second := newDeposit(t, "Dossier", "a.md", "two")
+	queued := make(chan error, 1)
+	go func() {
+		_, err := depositor.Deposit(t.Context(), second)
+		queued <- err
+	}()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
-	_, err := depositor.Deposit(ctx, newDeposit(t, "Dossier", "a.md", "two"))
+	_, err := depositor.Deposit(ctx, newDeposit(t, "Dossier", "a.md", "three"))
 	if !errors.Is(err, context.DeadlineExceeded) || !errors.Is(err, connector.ErrUnsent) {
 		t.Fatalf("deposit given up while another runs: err = %v, want the deadline before anything was sent", err)
 	}
 	if after := len(fake.Runs(t)); after != before {
-		t.Fatalf("rclone wrote %d lines for the waiting deposit, want none", after-before)
+		t.Fatalf("rclone wrote %d lines for the waiting deposits, want none", after-before)
 	}
 	hold.Release(t)
 	if err := <-result; err != nil {
 		t.Fatalf("first deposit: %v", err)
+	}
+	if err := <-queued; !errors.Is(err, driveapi.ErrFileExists) || !errors.Is(err, connector.ErrUnsent) {
+		t.Fatalf("queued deposit: err = %v, want ErrFileExists before anything was sent", err)
 	}
 	if got := fake.Get(t, "bucket", peerTestFolder+"/Dossier/a.md"); got != "one" {
 		t.Fatalf("the file holds %q, want the first content", got)
