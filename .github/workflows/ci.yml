@@ -33,3 +33,6 @@ jobs:
           cache: true
       - name: Tests that need no shell, on Windows
         run: go test -race ./...
+      - name: Tests of the driveapi module, on Windows
+        working-directory: driveapi
+        run: go test -race ./...
