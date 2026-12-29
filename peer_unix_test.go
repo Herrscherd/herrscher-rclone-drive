@@ -9,22 +9,23 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher-rclone-drive/driveapi"
 	"github.com/Herrscherd/herrscher-rclone-drive/internal/fakerclone"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 const peerTestFolder = "Depot"
 
-func peerS3Config(t *testing.T) contracts.ConnectorConfig {
+func peerS3Config(t *testing.T) connector.Config {
 	t.Helper()
 	config := s3Config(t)
 	config.Settings.Settings[settingPeerFolder] = peerTestFolder
 	return config
 }
 
-func depositorOf(t *testing.T, config contracts.ConnectorConfig) driveapi.Depositor {
+func depositorOf(t *testing.T, config connector.Config) driveapi.Depositor {
 	t.Helper()
 	value, err := peer(t.Context(), config, keptSecrets{settingSecret: "topsecret"})
 	if err != nil {
@@ -117,7 +118,7 @@ func TestADepositNeverOverwritesAFile(t *testing.T) {
 	}
 
 	_, err := depositor.Deposit(t.Context(), newDeposit(t, "Dossier", "a.md", "two"))
-	if !errors.Is(err, driveapi.ErrFileExists) || !errors.Is(err, contracts.ErrConnectorUnsent) {
+	if !errors.Is(err, driveapi.ErrFileExists) || !errors.Is(err, connector.ErrUnsent) {
 		t.Fatalf("second deposit: err = %v, want ErrFileExists before anything was sent", err)
 	}
 	if got := fake.Get(t, "bucket", peerTestFolder+"/Dossier/a.md"); got != "one" {
@@ -131,7 +132,7 @@ func TestADepositNeverCreatesTheFolder(t *testing.T) {
 	depositor := depositorOf(t, peerS3Config(t))
 
 	_, err := depositor.Deposit(t.Context(), newDeposit(t, "Absent", "a.md", "x"))
-	if !errors.Is(err, driveapi.ErrFolderAbsent) || !errors.Is(err, contracts.ErrConnectorUnsent) {
+	if !errors.Is(err, driveapi.ErrFolderAbsent) || !errors.Is(err, connector.ErrUnsent) {
 		t.Fatalf("deposit into a missing folder: err = %v, want ErrFolderAbsent before anything was sent", err)
 	}
 	if got := fake.Get(t, "bucket", peerTestFolder+"/Absent/a.md"); got != "" {
@@ -186,11 +187,11 @@ func TestAFailureBeforeTheStartIsUnsentAndAFailureAfterItIsUnknown(t *testing.T)
 	fake.Fail(t)
 
 	_, err := unstarted.Deposit(t.Context(), newDeposit(t, "Dossier", "a.md", "x"))
-	if !errors.Is(err, contracts.ErrConnectorUnsent) || errors.Is(err, driveapi.ErrOutcomeUnknown) {
+	if !errors.Is(err, connector.ErrUnsent) || errors.Is(err, driveapi.ErrOutcomeUnknown) {
 		t.Fatalf("before the start: err = %v, want unsent and not unknown", err)
 	}
 	_, err = started.Deposit(t.Context(), newDeposit(t, "Dossier", "b.md", "x"))
-	if !errors.Is(err, driveapi.ErrOutcomeUnknown) || errors.Is(err, contracts.ErrConnectorUnsent) {
+	if !errors.Is(err, driveapi.ErrOutcomeUnknown) || errors.Is(err, connector.ErrUnsent) {
 		t.Fatalf("after the start: err = %v, want outcome unknown and not unsent", err)
 	}
 }
@@ -229,7 +230,7 @@ func TestContentOfAnotherLengthThanAnnouncedLeavesNothingBehind(t *testing.T) {
 func TestTheShortcutOptionReachesRcloneOnGoogleDrive(t *testing.T) {
 	fake := fakerclone.Install(t)
 	fake.Put(t, "gdrive", peerTestFolder+"/Dossier/keep.md", "")
-	config := contracts.ConnectorConfig{Instance: mustName(t, "gdrive"), Kind: kindGoogleDrive, Dir: t.TempDir(), Settings: contracts.PluginConfig{Settings: map[string]string{settingPeerFolder: peerTestFolder}}}
+	config := connector.Config{Instance: mustName(t, "gdrive"), Kind: kindGoogleDrive, Dir: t.TempDir(), Settings: contracts.PluginConfig{Settings: map[string]string{settingPeerFolder: peerTestFolder}}}
 	depositor := depositorOf(t, config)
 	if _, err := depositor.Deposit(t.Context(), newDeposit(t, "Dossier", "a.md", "x")); err != nil {
 		t.Fatal(err)

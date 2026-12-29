@@ -6,9 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher-rclone-drive/driveapi"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 func mustFolder(t *testing.T, raw string) driveapi.Folder {
@@ -30,7 +31,7 @@ func mustFileName(t *testing.T, raw string) driveapi.FileName {
 }
 
 func TestAPeerIsRefusedWithoutAnOfferedFolder(t *testing.T) {
-	_, err := peer(t.Context(), contracts.ConnectorConfig{Kind: kindS3}, nil)
+	_, err := peer(t.Context(), connector.Config{Kind: kindS3}, nil)
 	if !errors.Is(err, driveapi.ErrNoOfferedFolder) {
 		t.Fatalf("peer without peer-folder: err = %v, want ErrNoOfferedFolder", err)
 	}
@@ -38,12 +39,12 @@ func TestAPeerIsRefusedWithoutAnOfferedFolder(t *testing.T) {
 
 func TestAPeerFolderIsAPathInsideTheDrive(t *testing.T) {
 	for _, raw := range []string{"/abs", "../up", "Depot/../../x", `a\b`, "a//b"} {
-		config := contracts.ConnectorConfig{Kind: kindS3, Settings: contracts.PluginConfig{Settings: map[string]string{settingPeerFolder: raw}}}
+		config := connector.Config{Kind: kindS3, Settings: contracts.PluginConfig{Settings: map[string]string{settingPeerFolder: raw}}}
 		if err := checkPeerFolder(config); !errors.Is(err, driveapi.ErrInvalidFolder) {
 			t.Errorf("peer-folder %q: err = %v, want ErrInvalidFolder", raw, err)
 		}
 	}
-	config := contracts.ConnectorConfig{Kind: kindS3, Settings: contracts.PluginConfig{Settings: map[string]string{settingPeerFolder: "Depot/Partage"}}}
+	config := connector.Config{Kind: kindS3, Settings: contracts.PluginConfig{Settings: map[string]string{settingPeerFolder: "Depot/Partage"}}}
 	if err := checkPeerFolder(config); err != nil {
 		t.Fatalf("peer-folder Depot/Partage: err = %v, want none", err)
 	}

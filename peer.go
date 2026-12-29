@@ -8,10 +8,10 @@ import (
 	"path"
 	"path/filepath"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher-rclone-drive/driveapi"
 	"github.com/Herrscherd/herrscher-rclone-drive/internal/filelock"
+
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 const (
@@ -33,7 +33,7 @@ type peerDrive struct {
 	lock    string
 }
 
-func peer(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) (any, error) {
+func peer(ctx context.Context, config connector.Config, secrets connector.Secrets) (any, error) {
 	offered, err := offeredFolder(config)
 	if err != nil {
 		return nil, err
@@ -49,7 +49,7 @@ func peer(ctx context.Context, config contracts.ConnectorConfig, secrets contrac
 	return &peerDrive{drive: drive, offered: offered.String(), lock: lock}, nil
 }
 
-func checkPeerFolder(config contracts.ConnectorConfig) error {
+func checkPeerFolder(config connector.Config) error {
 	if config.Settings.Get(settingPeerFolder) == "" {
 		return nil
 	}
@@ -57,7 +57,7 @@ func checkPeerFolder(config contracts.ConnectorConfig) error {
 	return err
 }
 
-func offeredFolder(config contracts.ConnectorConfig) (driveapi.Folder, error) {
+func offeredFolder(config connector.Config) (driveapi.Folder, error) {
 	raw := config.Settings.Get(settingPeerFolder)
 	if raw == "" {
 		return driveapi.Folder{}, driveapi.ErrNoOfferedFolder

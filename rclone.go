@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 
 	"github.com/Herrscherd/herrscher-rclone-drive/internal/filelock"
 )
@@ -49,7 +49,7 @@ const (
 
 var (
 	// ErrNoSuchFile reports a path the remote does not hold. It comes with
-	// [contracts.ErrConnectorNotFound].
+	// [connector.ErrNotFound].
 	ErrNoSuchFile = errors.New("no such file or folder on the drive")
 	// ErrIsFolder reports a read of a path that is a folder.
 	ErrIsFolder = errors.New("the path is a folder: list it with drive ls")
@@ -314,7 +314,7 @@ func (r Rclone) runQuiet(ctx context.Context, operation string, args []string) e
 // CreateRemote runs rclone config create in the terminal, which signs in
 // through the browser for an OAuth kind, once claim holds under the exclusive
 // lock. The other runs wait until it ends.
-func (r Rclone) CreateRemote(ctx context.Context, name, rcloneType string, params []string, term contracts.SignInTerminal, claim func() error) error {
+func (r Rclone) CreateRemote(ctx context.Context, name, rcloneType string, params []string, term connector.SignInTerminal, claim func() error) error {
 	release, err := r.exclusive(ctx)
 	if err != nil {
 		return err
@@ -421,7 +421,7 @@ func rcloneFailure(operation string, runErr error, stderr string) error {
 	code := exitCode(runErr)
 	failure := &RcloneError{Op: operation, Code: code, Detail: lastLine(stderr), Cause: runErr}
 	if code == exitDirNotFound || code == exitFileNotFound {
-		failure.Cause = errors.Join(ErrNoSuchFile, contracts.ErrConnectorNotFound, runErr)
+		failure.Cause = errors.Join(ErrNoSuchFile, connector.ErrNotFound, runErr)
 	}
 	return failure
 }
