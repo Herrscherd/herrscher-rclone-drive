@@ -193,5 +193,40 @@
     "id": "rclonedrive.ui.empty.files",
     "description": "Interface text rclonedrive.ui.empty.files",
     "other": "This drive has no file at its root."
+  },
+  {
+    "id": "rclonedrive.error.share_folder",
+    "description": "Error for a share asked of a folder",
+    "other": "the file is a folder: nothing was shared"
+  },
+  {
+    "id": "rclonedrive.error.share_no_id",
+    "description": "Error for a share of a file the drive gave no identifier",
+    "other": "the drive gave the file no identifier: nothing was shared"
+  },
+  {
+    "id": "rclonedrive.error.share_no_link",
+    "description": "Error for a share of a file the drive gave no link",
+    "other": "the drive gave the file no link: nothing was shared"
+  },
+  {
+    "id": "rclonedrive.error.share_link_unsafe",
+    "description": "Error for a share whose link is not an https link of Google",
+    "other": "the link the drive gave is not an https link of Google: nothing was shared"
+  },
+  {
+    "id": "rclonedrive.error.no_access_token",
+    "description": "Error for a share when rclone holds no access token for the drive",
+    "other": "rclone holds no access token for the drive: sign in to it again"
+  },
+  {
+    "id": "rclonedrive.error.reconnect",
+    "description": "Error for a drive that refused the sign in during a share",
+    "other": "the drive refused the sign in: sign in to it again"
+  },
+  {
+    "id": "rclonedrive.error.unshare_pending",
+    "description": "Error for an unshare that could not take back the access of some addresses",
+    "other": "could not take back the access of {{.Addresses}}"
   }
 ]

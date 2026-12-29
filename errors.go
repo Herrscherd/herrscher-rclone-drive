@@ -21,9 +21,12 @@ type messageError struct {
 	key    string
 	text   string
 	params map[string]any
+	cause  error
 }
 
 func (e *messageError) Error() string { return e.text }
+
+func (e *messageError) Unwrap() error { return e.cause }
 
 func (e *messageError) MessageKey() string { return e.key }
 

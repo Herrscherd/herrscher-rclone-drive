@@ -63,6 +63,37 @@ A peer deposit writes one new file into a folder of the offered folder:
   A shortcut with the name of the deposited file is not seen either: it stays as it
   is, next to the new file of the same name.
 
+## Sharing
+
+A Google Drive can share one file of its offered folder with named addresses,
+read only. The share goes through the `driveapi` sharing interface; the other
+kinds refuse it before any call is made.
+
+- The file is named by its path relative to the offered folder. A folder, a file
+  without a Drive id, or a path outside the offered folder is refused, and nothing
+  is sent.
+- The link given back is the web link Drive gives the file. It must be `https` on
+  `google.com`; any other link is refused before a grant is written.
+- Each address gets a `reader` permission for a user, with
+  `sendNotificationEmail=false`: Google sends no notification mail. The plugin
+  sends no mail either.
+- An address that already has access is left alone and is not counted as granted.
+  Addresses are compared without case, and a repeated address is granted once.
+- The access token is read from `rclone config dump`, under the shared lock, and
+  sent only to `https://www.googleapis.com`. Redirects are not followed, so the
+  token never goes to another host. A rejected token asks the operator to sign in
+  to the drive again.
+- A grant Google refuses with HTTP 400 stops the share and names the address. The
+  grants made before it are returned with the error.
+- When a grant gets no answer, or a 5xx, the plugin reads the file's permissions
+  again: an address there counts as granted; an address not there is reported as
+  not granted; if that reading fails too, the outcome is reported as unknown. A
+  failed grant is never retried.
+- Unsharing takes back the direct reader permission of each address. A reader
+  access held by hand on the same address is taken back too. Inherited access is
+  left alone. A removal that fails does not stop the others, and the error names
+  the addresses still shared.
+
 ## Desktop interface
 
 The desktop app adds a Drive entry to its rail. Its Drives view (Lecteurs in French) lists the connected drives and the files at the root of each one. The list of drives is read again every 60 seconds, and the files of each drive every 300 seconds, so a change made outside the app shows up without reopening the view. The declaration is the `ui/` folder, `ui/ui.json` and its icons, embedded in the plugin and checked by the tests.

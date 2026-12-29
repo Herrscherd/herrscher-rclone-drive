@@ -120,6 +120,7 @@ func (r Rclone) Command() string { return strings.Join(r.argv, " ") }
 
 // Item is one item of a folder listing.
 type Item struct {
+	ID      string    `json:"ID"`
 	Path    string    `json:"Path"`
 	Name    string    `json:"Name"`
 	Size    int64     `json:"Size"`
@@ -263,6 +264,24 @@ func (r Rclone) Write(ctx context.Context, target string, body io.Reader, size i
 		return true, rcloneFailure("rcat", runErr, errOut.String())
 	}
 	return true, nil
+}
+
+// Dump is the configuration of every remote as rclone prints it, read under the shared lock because rclone may have just refreshed a token.
+func (r Rclone) Dump(ctx context.Context) ([]byte, error) {
+	release, err := r.shared(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	cmd := r.prepare(ctx, []string{askPasswordOff, rcloneConfigCmd, "dump"})
+	cmd.Stdin = bytes.NewReader(nil)
+	var out bytes.Buffer
+	errOut := &tailBuffer{limit: stderrBytes}
+	cmd.Stdout, cmd.Stderr = &out, errOut
+	if runErr := cmd.Run(); runErr != nil {
+		return nil, rcloneFailure("config dump", runErr, errOut.String())
+	}
+	return out.Bytes(), nil
 }
 
 // Version is the first line of rclone version.
