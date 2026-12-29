@@ -97,6 +97,26 @@ type Hold struct {
 	path string
 }
 
+// HoldWrites installs a hold on the rcat runs of the fake, before they write.
+func (r Rclone) HoldWrites(tb testing.TB) Hold {
+	tb.Helper()
+	hold := Hold{path: filepath.Join(filepath.Dir(r.Log), "write-hold")}
+	tb.Setenv("FAKE_RCLONE_WRITE_HOLD", hold.path)
+	return hold
+}
+
+// Fail makes every rcat of the fake refuse its upload once it has started.
+func (r Rclone) Fail(tb testing.TB) {
+	tb.Helper()
+	tb.Setenv("FAKE_RCLONE_FAIL", "1")
+}
+
+// FailStat makes every lsjson --stat of an item called name fail for another reason than its absence.
+func (r Rclone) FailStat(tb testing.TB, name string) {
+	tb.Helper()
+	tb.Setenv("FAKE_RCLONE_STAT_FAIL", name)
+}
+
 // HoldReads installs a hold on the cat runs of the fake.
 func (r Rclone) HoldReads(tb testing.TB) Hold {
 	tb.Helper()

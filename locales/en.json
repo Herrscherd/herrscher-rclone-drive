@@ -95,6 +95,11 @@
     "other": "the address of the Proton account"
   },
   {
+    "id": "rclonedrive.setting.peer_folder",
+    "description": "Help of the setting peer-folder: the one folder of the drive that peers may deposit into",
+    "other": "Folder of the drive offered to peers: they deposit files in it and never above it; without it they get nothing"
+  },
+  {
     "id": "rclonedrive.setting.secret",
     "description": "Prompt for the secret access key, typed without echo",
     "other": "Secret access key"
@@ -108,6 +113,16 @@
     "id": "rclonedrive.setting.code",
     "description": "Prompt for the Proton two factor code, typed without echo",
     "other": "Two factor code (empty when the account has none)"
+  },
+  {
+    "id": "rclonedrive.error.content_size",
+    "description": "Error for a deposit whose content is not the size announced",
+    "other": "the content does not hold the size announced: nothing was sent"
+  },
+  {
+    "id": "rclonedrive.error.deposit_too_large",
+    "description": "Error for a deposit past the size a peer may put",
+    "other": "the file is larger than the {{.MiB}} MiB a deposit may hold: nothing was sent"
   },
   {
     "id": "rclonedrive.ls.empty",

@@ -56,7 +56,7 @@ func Connector() *connector.Connector {
 			},
 			MaxBytes: CopyBytes,
 		}, write),
-	).WithHooks(connector.Hooks{Holds: holds, Forget: forget, Tool: tool})
+	).WithHooks(connector.Hooks{Holds: holds, Forget: forget, Tool: tool, Peer: peer})
 }
 
 func driveParam() connector.OperationParam {
@@ -65,6 +65,10 @@ func driveParam() connector.OperationParam {
 
 func pathParam(required bool) connector.OperationParam {
 	return connector.OperationParam{Name: paramPath, Help: "rclonedrive.param.path", Role: connector.ParamScopedPath, Required: required}
+}
+
+func peerFolderSetting() connector.Setting {
+	return connector.Setting{Key: settingPeerFolder, Help: "rclonedrive.setting.peer_folder"}
 }
 
 func kinds() []connector.Kind {
@@ -80,6 +84,7 @@ func kinds() []connector.Kind {
 				{Key: settingUsername, Help: "rclonedrive.setting.username", Required: true},
 				{Key: settingSecret, Help: "rclonedrive.setting.password", Required: true, Secret: true, SignInOnly: true},
 				{Key: settingCode, Help: "rclonedrive.setting.code", Secret: true, SignInOnly: true},
+				peerFolderSetting(),
 			},
 			Interactive: protonSignIn,
 		},
@@ -91,6 +96,7 @@ func kinds() []connector.Kind {
 				{Key: settingEndpoint, Help: "rclonedrive.setting.endpoint"},
 				{Key: settingProvider, Help: "rclonedrive.setting.provider"},
 				secret,
+				peerFolderSetting(),
 			},
 		},
 		{
@@ -99,6 +105,7 @@ func kinds() []connector.Kind {
 				{Key: settingAccount, Help: "rclonedrive.setting.account", Required: true},
 				accessKey,
 				secret,
+				peerFolderSetting(),
 			},
 		},
 	}
@@ -107,7 +114,7 @@ func kinds() []connector.Kind {
 func browserKind(kind string) connector.Kind {
 	return connector.Kind{
 		Name: kind, Help: "rclonedrive.kind." + kind, SignIn: connector.SignInInteractive,
-		Interactive: browserSignIn(kind), Linked: true,
+		Settings: []connector.Setting{peerFolderSetting()}, Interactive: browserSignIn(kind), Linked: true,
 	}
 }
 

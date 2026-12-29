@@ -1,4 +1,16 @@
 #!/bin/sh
+wait_for_release() {
+	: >"$1.started"
+	polls=0
+	while [ ! -e "$1" ]; do
+		if [ ! -e "$0" ] || [ "$polls" -ge 600 ]; then
+			echo "2026/01/01 00:00:00 ERROR : never released" >&2
+			exit 6
+		fi
+		polls=$((polls + 1))
+		sleep 0.05
+	done
+}
 printf '%s\n' "$*" >> "$FAKE_RCLONE_LOG"
 env | grep '^RCLONE_' >> "$FAKE_RCLONE_LOG"
 cmd=""
@@ -49,6 +61,10 @@ case "$cmd" in
 version) echo "rclone v1.75.1-fake" ;;
 lsjson)
 	if [ "$stat" = 1 ]; then
+		if [ -n "$FAKE_RCLONE_STAT_FAIL" ] && [ "$(basename "$path")" = "$FAKE_RCLONE_STAT_FAIL" ]; then
+			echo "2026/01/01 00:00:00 ERROR : quota exceeded" >&2
+			exit 1
+		fi
 		if [ -d "$path" ]; then
 			printf '{"Path":"","Name":"","Size":-1,"IsDir":true}\n'
 		elif [ -f "$path" ]; then
@@ -79,8 +95,7 @@ lsjson)
 	;;
 cat)
 	if [ -n "$FAKE_RCLONE_HOLD" ]; then
-		: >"$FAKE_RCLONE_HOLD.started"
-		while [ ! -e "$FAKE_RCLONE_HOLD" ]; do sleep 0.05; done
+		wait_for_release "$FAKE_RCLONE_HOLD"
 	fi
 	if [ ! -f "$path" ]; then
 		echo "2026/01/01 00:00:00 ERROR : object not found" >&2
@@ -94,6 +109,13 @@ cat)
 	printf 'end cat\n' >>"$FAKE_RCLONE_LOG"
 	;;
 rcat)
+	if [ -n "$FAKE_RCLONE_WRITE_HOLD" ]; then
+		wait_for_release "$FAKE_RCLONE_WRITE_HOLD"
+	fi
+	if [ -n "$FAKE_RCLONE_FAIL" ]; then
+		echo "2026/01/01 00:00:00 ERROR : upload refused" >&2
+		exit 5
+	fi
 	mkdir -p "$(dirname "$path")"
 	cat >"$path"
 	;;
@@ -101,8 +123,7 @@ authorize)
 	echo "2026/01/01 00:00:00 NOTICE: Please go to the following link: http://127.0.0.1:53682/auth?state=fakestate" >&2
 	echo "2026/01/01 00:00:00 NOTICE: Waiting for code..." >&2
 	if [ -n "$FAKE_RCLONE_SIGNIN" ]; then
-		: >"$FAKE_RCLONE_SIGNIN.started"
-		while [ ! -e "$FAKE_RCLONE_SIGNIN" ]; do sleep 0.05; done
+		wait_for_release "$FAKE_RCLONE_SIGNIN"
 		: >"$FAKE_RCLONE_SIGNIN.finished"
 	fi
 	printf 'Paste the following into your remote machine --->\n{"access_token":"%s"}\n<---End paste\n' "$FAKE_RCLONE_TOKEN"

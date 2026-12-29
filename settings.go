@@ -26,6 +26,7 @@ const (
 	settingUsername    = "username"
 	settingSecret      = "secret"
 	settingCode        = "code"
+	settingPeerFolder  = "peer-folder"
 	rcloneTypeSetting  = "type"
 	rcloneSecretOption = "secret_access_key"
 	providerCloudflare = "Cloudflare"
@@ -79,7 +80,9 @@ func R2Endpoint(account string) string {
 
 func rcloneSettings(kind string, settings contracts.PluginConfig) (map[string]string, error) {
 	if settings.Get(rcloneTypeSetting) != "" {
-		return checkedSettings(maps.Clone(settings.Settings))
+		rcloneOptions := maps.Clone(settings.Settings)
+		delete(rcloneOptions, settingPeerFolder)
+		return checkedSettings(rcloneOptions)
 	}
 	var derived map[string]string
 	switch kind {
