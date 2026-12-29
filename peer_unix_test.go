@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/iotest"
 	"time"
@@ -221,6 +222,22 @@ func TestTheShortcutOptionReachesRcloneOnGoogleDrive(t *testing.T) {
 	}
 }
 
+type waitReportingContext struct {
+	once  sync.Once
+	waits chan struct{}
+}
+
+func (c *waitReportingContext) Done() <-chan struct{} {
+	c.once.Do(func() { close(c.waits) })
+	return nil
+}
+
+func (*waitReportingContext) Deadline() (time.Time, bool) { return time.Time{}, false }
+
+func (*waitReportingContext) Err() error { return nil }
+
+func (*waitReportingContext) Value(any) any { return nil }
+
 func TestADepositWaitsForTheOneUnderWayThenFindsItsFile(t *testing.T) {
 	fake := fakerclone.Install(t)
 	fake.Put(t, "bucket", peerTestFolder+"/Dossier/keep.md", "")
@@ -236,10 +253,16 @@ func TestADepositWaitsForTheOneUnderWayThenFindsItsFile(t *testing.T) {
 	before := len(fake.Runs(t))
 	second := newDeposit(t, "Dossier", "a.md", "two")
 	queued := make(chan error, 1)
+	waiting := &waitReportingContext{waits: make(chan struct{})}
 	go func() {
-		_, err := depositor.Deposit(t.Context(), second)
+		_, err := depositor.Deposit(waiting, second)
 		queued <- err
 	}()
+	select {
+	case <-waiting.waits:
+	case err := <-queued:
+		t.Fatalf("queued deposit ended while another runs: %v", err)
+	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
