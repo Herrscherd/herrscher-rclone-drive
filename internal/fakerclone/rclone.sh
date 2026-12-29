@@ -105,9 +105,6 @@ rcat)
 	mkdir -p "$(dirname "$path")"
 	cat >"$path"
 	;;
-deletefile)
-	rm -f "$path"
-	;;
 authorize)
 	echo "2026/01/01 00:00:00 NOTICE: Please go to the following link: http://127.0.0.1:53682/auth?state=fakestate" >&2
 	echo "2026/01/01 00:00:00 NOTICE: Waiting for code..." >&2

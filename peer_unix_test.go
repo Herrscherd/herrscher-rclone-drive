@@ -4,9 +4,11 @@ package rclonedrive
 
 import (
 	"errors"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/Herrscherd/herrscher-rclone-drive/driveapi"
@@ -177,7 +179,7 @@ func TestTwoSimultaneousDepositsOfOneNameYieldOneSuccessAndOneRefusal(t *testing
 	}
 }
 
-func TestAFailureBeforeTheStartIsUnsentAndAFailureAfterItIsUnknown(t *testing.T) {
+func TestADriveOutOfReachIsUnsentAndABrokenUploadIsUnknown(t *testing.T) {
 	fake := fakerclone.Install(t)
 	fake.Put(t, "bucket", peerTestFolder+"/Dossier/keep.md", "")
 	t.Setenv(commandEnv, filepath.Join(t.TempDir(), "absent"))
@@ -196,34 +198,50 @@ func TestAFailureBeforeTheStartIsUnsentAndAFailureAfterItIsUnknown(t *testing.T)
 	}
 }
 
-func TestContentOfAnotherLengthThanAnnouncedLeavesNothingBehind(t *testing.T) {
+func TestAContentThatIsNotTheDepositAnnouncedIsNeverSent(t *testing.T) {
+	broken := errors.New("the source broke")
 	for _, tc := range []struct {
 		name    string
-		content string
+		content io.Reader
 		size    int64
+		want    error
 	}{
-		{name: "longer", content: "abcdef", size: 3},
-		{name: "shorter", content: "abc", size: 6},
+		{name: "longer", content: strings.NewReader("abcdef"), size: 3, want: errContentSize},
+		{name: "shorter", content: strings.NewReader("abc"), size: 6, want: errContentSize},
+		{name: "unreadable", content: iotest.ErrReader(broken), size: 6, want: broken},
+		{name: "too large", content: strings.NewReader("abc"), size: CopyBytes + 1, want: errDepositTooLarge},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fake := fakerclone.Install(t)
 			fake.Put(t, "bucket", peerTestFolder+"/Dossier/keep.md", "")
 			depositor := depositorOf(t, peerS3Config(t))
-			fileName := mustFileName(t, "a.md")
-			folder := mustFolder(t, "Dossier")
-			deposit, err := driveapi.NewDeposit(folder, fileName, tc.size, strings.NewReader(tc.content))
+			deposit, err := driveapi.NewDeposit(mustFolder(t, "Dossier"), mustFileName(t, "a.md"), tc.size, tc.content)
 			if err != nil {
 				t.Fatal(err)
 			}
 
 			_, err = depositor.Deposit(t.Context(), deposit)
-			if !errors.Is(err, errContentSize) {
-				t.Fatalf("err = %v, want the size refusal", err)
+			if !errors.Is(err, tc.want) || !errors.Is(err, connector.ErrUnsent) {
+				t.Fatalf("err = %v, want %v before anything was sent", err, tc.want)
 			}
-			if got := fake.Get(t, "bucket", peerTestFolder+"/Dossier/a.md"); got != "" {
-				t.Fatalf("a file of the wrong size remains: %q", got)
+			if runs := strings.Join(fake.Runs(t), "\n"); strings.Contains(runs, "rcat") {
+				t.Fatalf("rclone was asked to upload:\n%s", runs)
 			}
 		})
+	}
+}
+
+func TestTheZeroFolderIsRefusedAndTheOfferedFolderIsSeen(t *testing.T) {
+	fake := fakerclone.Install(t)
+	fake.Put(t, "bucket", peerTestFolder+"/keep.md", "")
+	depositor := depositorOf(t, peerS3Config(t))
+
+	if _, err := depositor.FolderExists(t.Context(), driveapi.Folder{}); !errors.Is(err, driveapi.ErrInvalidFolder) {
+		t.Fatalf("zero folder: err = %v, want ErrInvalidFolder", err)
+	}
+	present, err := depositor.FolderExists(t.Context(), driveapi.OfferedFolder())
+	if err != nil || !present {
+		t.Fatalf("offered folder exists = %v, %v; want true", present, err)
 	}
 }
 

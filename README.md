@@ -48,14 +48,15 @@ A peer deposit writes one new file into a folder of the offered folder:
 
 - the folder must already exist; the plugin never creates it;
 - a file of the same name already there is never overwritten;
-- the file is written with the size the peer announced; content of another
-  length is removed again and nothing is kept;
+- the content is read whole, 64 MiB at most, and checked against the size the
+  peer announced before anything is sent;
+- a deposit never removes a file, its own included;
 - the reference returned is the path relative to the offered folder;
 - a failure before rclone starts the upload is reported as not sent; a failure
   after it started is reported as outcome unknown, and the plugin never retries it;
 - deposits into one drive are serialised by `deposit-<drive>.lock` in the drive
-  directory. The lock does not cover another tool writing the same name at the
-  same moment: the size check may then remove a file that tool wrote;
+  directory. The lock does not cover another tool: a file it writes under the
+  same name between the check and the upload is not protected;
 - on Google Drive the plugin passes `RCLONE_DRIVE_SKIP_SHORTCUTS=true`, so
   shortcuts are skipped and a deposit cannot follow one out of the offered folder.
 

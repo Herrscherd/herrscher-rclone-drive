@@ -1,6 +1,7 @@
 package rclonedrive
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -21,8 +22,8 @@ const (
 )
 
 var (
-	errContentSize = errors.New("the content is not the size announced: nothing is kept")
-	errSizeKept    = errors.New("the content is not the size announced and the partial file could not be removed")
+	errContentSize     = errors.New("the content does not hold the size announced: nothing was sent")
+	errDepositTooLarge = errors.New("the file is larger than a deposit may be: nothing was sent")
 )
 
 var _ driveapi.Depositor = (*peerDrive)(nil)
@@ -70,10 +71,17 @@ func offeredFolder(config connector.Config) (driveapi.Folder, error) {
 }
 
 func (p *peerDrive) FolderExists(ctx context.Context, folder driveapi.Folder) (bool, error) {
+	if !folder.Valid() {
+		return false, driveapi.ErrInvalidFolder
+	}
 	return p.folderExists(ctx, p.location(folder.String()))
 }
 
 func (p *peerDrive) Deposit(ctx context.Context, deposit driveapi.Deposit) (driveapi.StoredFile, error) {
+	content, err := wholeContent(deposit)
+	if err != nil {
+		return driveapi.StoredFile{}, unsent(err)
+	}
 	release, err := p.lockDeposits(ctx)
 	if err != nil {
 		return driveapi.StoredFile{}, unsent(err)
@@ -83,18 +91,32 @@ func (p *peerDrive) Deposit(ctx context.Context, deposit driveapi.Deposit) (driv
 		return driveapi.StoredFile{}, unsent(err)
 	}
 	target := p.location(deposit.Folder().String(), deposit.Name().String())
-	content := &sizedReader{body: io.LimitReader(deposit.Content(), deposit.Size()+1), want: deposit.Size()}
-	started, err := p.drive.runner.Write(ctx, target, content, deposit.Size(), true)
-	if content.broken {
-		return driveapi.StoredFile{}, p.discard(ctx, target)
-	}
-	if err != nil && !started {
-		return driveapi.StoredFile{}, unsent(err)
-	}
+	started, err := p.drive.runner.Write(ctx, target, bytes.NewReader(content), deposit.Size(), true)
 	if err != nil {
-		return driveapi.StoredFile{}, fmt.Errorf("%w: %w", driveapi.ErrOutcomeUnknown, err)
+		return driveapi.StoredFile{}, uploadFailure(started, err)
 	}
 	return driveapi.NewStoredFile(path.Join(deposit.Folder().String(), deposit.Name().String()))
+}
+
+func uploadFailure(started bool, cause error) error {
+	if !started {
+		return unsent(cause)
+	}
+	return fmt.Errorf("%w: %w", driveapi.ErrOutcomeUnknown, cause)
+}
+
+func wholeContent(deposit driveapi.Deposit) ([]byte, error) {
+	if deposit.Size() > CopyBytes {
+		return nil, errDepositTooLarge
+	}
+	content, err := io.ReadAll(io.LimitReader(deposit.Content(), deposit.Size()+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(content)) != deposit.Size() {
+		return nil, errContentSize
+	}
+	return content, nil
 }
 
 func (p *peerDrive) checkDepositable(ctx context.Context, deposit driveapi.Deposit) error {
@@ -113,13 +135,6 @@ func (p *peerDrive) checkDepositable(ctx context.Context, deposit driveapi.Depos
 		return nil
 	}
 	return err
-}
-
-func (p *peerDrive) discard(ctx context.Context, target string) error {
-	if err := p.drive.runner.DeleteFile(ctx, target); err != nil {
-		return fmt.Errorf("%w: %w", errSizeKept, err)
-	}
-	return errContentSize
 }
 
 func (p *peerDrive) folderExists(ctx context.Context, target string) (bool, error) {
@@ -146,21 +161,4 @@ func (p *peerDrive) lockDeposits(ctx context.Context) (func(), error) {
 
 func unsent(cause error) error {
 	return &unsentError{cause: cause}
-}
-
-type sizedReader struct {
-	body   io.Reader
-	want   int64
-	read   int64
-	broken bool
-}
-
-func (s *sizedReader) Read(chunk []byte) (int, error) {
-	count, err := s.body.Read(chunk)
-	s.read += int64(count)
-	if s.read > s.want || (errors.Is(err, io.EOF) && s.read != s.want) {
-		s.broken = true
-		return count, errContentSize
-	}
-	return count, err
 }

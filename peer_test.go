@@ -2,8 +2,6 @@ package rclonedrive
 
 import (
 	"errors"
-	"io"
-	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-rclone-drive/driveapi"
@@ -50,27 +48,21 @@ func TestAPeerFolderIsAPathInsideTheDrive(t *testing.T) {
 	}
 }
 
-func TestAnnouncedSizeIsTheOnlyLengthAccepted(t *testing.T) {
-	cases := []struct {
+func TestAnUploadThatNeverStartedIsUnsentAndAStartedOneIsUnknown(t *testing.T) {
+	cause := errors.New("the upload failed")
+	for _, tc := range []struct {
 		name    string
-		content string
-		size    int64
-		kept    bool
+		started bool
+		want    error
+		absent  error
 	}{
-		{name: "exact", content: "abc", size: 3, kept: true},
-		{name: "empty", content: "", size: 0, kept: true},
-		{name: "longer", content: "abcd", size: 3},
-		{name: "shorter", content: "ab", size: 3},
-	}
-	for _, tc := range cases {
+		{name: "never started", want: connector.ErrUnsent, absent: driveapi.ErrOutcomeUnknown},
+		{name: "started", started: true, want: driveapi.ErrOutcomeUnknown, absent: connector.ErrUnsent},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
-			content := &sizedReader{body: io.LimitReader(strings.NewReader(tc.content), tc.size+1), want: tc.size}
-			_, err := io.ReadAll(content)
-			if tc.kept != (err == nil) || content.broken == tc.kept {
-				t.Fatalf("read err = %v, broken = %v; want kept = %v", err, content.broken, tc.kept)
-			}
-			if !tc.kept && !errors.Is(err, errContentSize) {
-				t.Fatalf("read err = %v, want errContentSize", err)
+			err := uploadFailure(tc.started, cause)
+			if !errors.Is(err, tc.want) || errors.Is(err, tc.absent) || !errors.Is(err, cause) {
+				t.Fatalf("err = %v, want %v, its cause and not %v", err, tc.want, tc.absent)
 			}
 		})
 	}
