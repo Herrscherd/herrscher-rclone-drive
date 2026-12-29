@@ -16,9 +16,9 @@ var (
 	ErrSharingUnsupported = errors.New("this drive cannot share with named addresses")
 	// ErrAddressRefused is the sentinel of [AddressRefusedError].
 	ErrAddressRefused = errors.New("the provider refused an address")
-	// ErrInvalidFolder reports a folder path, relative to the offered folder, that is absolute, empty, or holds a backslash, a control character, an empty segment or a . or .. segment.
+	// ErrInvalidFolder reports a folder path, relative to the offered folder, that is absolute, empty or not valid UTF-8, or holds a backslash, a control character, an empty segment or a . or .. segment.
 	ErrInvalidFolder = errors.New("not a folder path of the drive")
-	// ErrInvalidFileName reports a file name that is empty, holds a slash, a backslash or a control character, or is . or ..
+	// ErrInvalidFileName reports a file name that is empty or not valid UTF-8, holds a slash, a backslash or a control character, or is . or ..
 	ErrInvalidFileName = errors.New("not a file name of the drive")
 	// ErrInvalidStoredFile reports a stored file without the reference the provider gave it.
 	ErrInvalidStoredFile = errors.New("a stored file needs the reference the provider gave it")

@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-func TestAFolderRefusesEveryPathThatWouldLeaveTheOfferedRoot(t *testing.T) {
-	for _, raw := range []string{"", "/", "/depots", "a/../b", "a/./b", "./a", "..", "a//b", "a/", `a\b`, "a\x00b", "a\nb"} {
+func TestAFolderRefusesAMalformedPath(t *testing.T) {
+	for _, raw := range []string{"", "/", "/depots", "a/../b", "a/./b", "./a", "..", "a//b", "a/", `a\b`, "a\x00b", "a\nb", "a\xffb"} {
 		if _, err := ParseFolder(raw); !errors.Is(err, ErrInvalidFolder) {
 			t.Errorf("ParseFolder(%q) err = %v, want ErrInvalidFolder", raw, err)
 		}
@@ -22,7 +22,7 @@ func TestAFolderRefusesEveryPathThatWouldLeaveTheOfferedRoot(t *testing.T) {
 }
 
 func TestAFileNameIsOneSegmentAndNeverEmpty(t *testing.T) {
-	for _, raw := range []string{"", ".", "..", "a/b", "/a", "a/", `a\b`, "a\x00b"} {
+	for _, raw := range []string{"", ".", "..", "a/b", "/a", "a/", `a\b`, "a\x00b", "a\xffb"} {
 		if _, err := ParseFileName(raw); !errors.Is(err, ErrInvalidFileName) {
 			t.Errorf("ParseFileName(%q) err = %v, want ErrInvalidFileName", raw, err)
 		}
@@ -60,11 +60,8 @@ func TestTheOfferedRootIsADepositFolderAndTheZeroFolderIsNot(t *testing.T) {
 	if err != nil || deposit.Folder().String() != "" {
 		t.Fatalf("a deposit into the offered root = %+v, %v, want it accepted", deposit, err)
 	}
-	if _, err := NewDeposit(Folder{}, name, 0, strings.NewReader("")); !errors.Is(err, ErrInvalidDeposit) {
-		t.Fatalf("a deposit into the zero folder: err = %v, want ErrInvalidDeposit", err)
-	}
-	if _, err := ParseFolder(""); !errors.Is(err, ErrInvalidFolder) {
-		t.Fatalf("ParseFolder(\"\") err = %v, want ErrInvalidFolder", err)
+	if !OfferedFolder().Valid() || !mustFolder(t, "Herrscher").Valid() || (Folder{}).Valid() {
+		t.Fatal("Valid must accept the offered root and a parsed folder, and refuse the zero folder")
 	}
 }
 
@@ -107,8 +104,8 @@ func TestASharedResultSurvivesAJSONRoundTripWithoutAnyLevel(t *testing.T) {
 	if back.File != shared.File || back.Link != shared.Link || len(back.Grants) != 1 || back.Grants[0] != shared.Grants[0] {
 		t.Fatalf("round trip = %+v, want %+v", back, shared)
 	}
-	if strings.Contains(string(raw), "role") || strings.Contains(string(raw), "writer") {
-		t.Fatalf("share JSON holds a level: %s", raw)
+	if want := `{"file":{"ref":"Herrscher/a.txt"},"link":"https://example.org/share","grants":[{"address":"guest@example.org"}]}`; string(raw) != want {
+		t.Fatalf("share JSON = %s, want %s and no other key", raw, want)
 	}
 }
 
