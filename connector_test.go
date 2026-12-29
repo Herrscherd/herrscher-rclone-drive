@@ -7,20 +7,21 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/connectortest"
 )
 
 type keptSecrets map[string]string
 
-func (k keptSecrets) Secret(_ context.Context, key string) (contracts.ConnectorSecret, error) {
+func (k keptSecrets) Secret(_ context.Context, key string) (connector.Secret, error) {
 	value, held := k[key]
 	if !held {
-		return contracts.ConnectorSecret{}, contracts.ErrConnectorSecretMissing
+		return connector.Secret{}, connector.ErrSecretMissing
 	}
-	return contracts.NewConnectorSecret(value)
+	return connector.NewSecret(value)
 }
 
-func (k keptSecrets) Replace(_ context.Context, key string, secret contracts.ConnectorSecret) error {
+func (k keptSecrets) Replace(_ context.Context, key string, secret connector.Secret) error {
 	k[key] = secret.Reveal()
 	return nil
 }
@@ -36,20 +37,20 @@ func mustName(t *testing.T, raw string) contracts.ConnectorName {
 
 func TestTheConnectorPassesItsDeclarationCheck(t *testing.T) {
 	connectortest.CheckConnectorDeclarations(t, Connector())
-	if err := contracts.ValidateFamily(Connector().Family(), []string{"session", "agent"}, nil); err != nil {
+	if err := connector.ValidateFamily(Connector().Family(), []string{"session", "agent"}, nil); err != nil {
 		t.Fatalf("ValidateFamily = %v", err)
 	}
 }
 
 func TestANewAndAnEarlierKeyDriveReachRcloneWithTheSameSettings(t *testing.T) {
 	ctx := context.Background()
-	fresh, err := build(ctx, contracts.ConnectorConfig{Instance: mustName(t, "assets"), Kind: kindR2, Dir: t.TempDir(), Settings: contracts.PluginConfig{Settings: map[string]string{
+	fresh, err := build(ctx, connector.Config{Instance: mustName(t, "assets"), Kind: kindR2, Dir: t.TempDir(), Settings: contracts.PluginConfig{Settings: map[string]string{
 		settingAccount: "acct", settingAccessKey: "AKID",
 	}}}, keptSecrets{settingSecret: "s3cr/t+key="})
 	if err != nil {
 		t.Fatal(err)
 	}
-	earlier, err := build(ctx, contracts.ConnectorConfig{Instance: mustName(t, "assets"), Kind: kindR2, Dir: t.TempDir(), Settings: contracts.PluginConfig{Settings: map[string]string{
+	earlier, err := build(ctx, connector.Config{Instance: mustName(t, "assets"), Kind: kindR2, Dir: t.TempDir(), Settings: contracts.PluginConfig{Settings: map[string]string{
 		"type": "s3", "env_auth": "false", "provider": "Cloudflare", "region": "auto", "endpoint": "https://acct.r2.cloudflarestorage.com", "no_check_bucket": "true", "access_key_id": "AKID",
 	}}}, keptSecrets{settingSecret: "s3cr/t+key="})
 	if err != nil {
@@ -68,12 +69,12 @@ func TestANewAndAnEarlierKeyDriveReachRcloneWithTheSameSettings(t *testing.T) {
 func TestAKeyDriveRefusesAValueRcloneWouldMisread(t *testing.T) {
 	ctx := context.Background()
 	for _, secret := range []string{"has space", "trailing "} {
-		_, err := build(ctx, contracts.ConnectorConfig{Instance: mustName(t, "s3"), Kind: kindS3, Settings: contracts.PluginConfig{Settings: map[string]string{settingAccessKey: "AKID"}}}, keptSecrets{settingSecret: secret})
+		_, err := build(ctx, connector.Config{Instance: mustName(t, "s3"), Kind: kindS3, Settings: contracts.PluginConfig{Settings: map[string]string{settingAccessKey: "AKID"}}}, keptSecrets{settingSecret: secret})
 		if _, bad := errors.AsType[*BadSettingError](err); !bad {
 			t.Errorf("secret %q: err = %v, want a BadSettingError", secret, err)
 		}
 	}
-	_, err := build(ctx, contracts.ConnectorConfig{Instance: mustName(t, "s3"), Kind: kindS3, Settings: contracts.PluginConfig{Settings: map[string]string{settingAccessKey: "AK ID"}}}, keptSecrets{settingSecret: "s"})
+	_, err := build(ctx, connector.Config{Instance: mustName(t, "s3"), Kind: kindS3, Settings: contracts.PluginConfig{Settings: map[string]string{settingAccessKey: "AK ID"}}}, keptSecrets{settingSecret: "s"})
 	if _, bad := errors.AsType[*BadSettingError](err); !bad {
 		t.Fatalf("an access key with a space: err = %v, want a BadSettingError", err)
 	}

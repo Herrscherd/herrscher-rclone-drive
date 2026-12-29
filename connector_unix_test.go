@@ -14,6 +14,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/connectortest"
 
 	"github.com/Herrscherd/herrscher-rclone-drive/internal/fakerclone"
@@ -22,23 +23,23 @@ import (
 
 func browserDrive(t *testing.T, dir string) *remote {
 	t.Helper()
-	drive, err := build(t.Context(), contracts.ConnectorConfig{Instance: mustName(t, "gdrive"), Kind: kindGoogleDrive, Dir: dir}, keptSecrets{})
+	drive, err := build(t.Context(), connector.Config{Instance: mustName(t, "gdrive"), Kind: kindGoogleDrive, Dir: dir}, keptSecrets{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return drive
 }
 
-func pathCall(t *testing.T, name, raw string, maxBytes int64) contracts.OperationCall {
+func pathCall(t *testing.T, name, raw string, maxBytes int64) connector.OperationCall {
 	t.Helper()
-	path, err := contracts.ParseScopedPath(raw)
+	path, err := connector.ParseScopedPath(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return contracts.OperationCall{Target: mustName(t, name), Paths: map[string]contracts.ScopedPath{paramPath: path}, MaxBytes: maxBytes}
+	return connector.OperationCall{Target: mustName(t, name), Paths: map[string]connector.ScopedPath{paramPath: path}, MaxBytes: maxBytes}
 }
 
-func readAll(t *testing.T, output contracts.OperationOutput, err error) string {
+func readAll(t *testing.T, output connector.OperationOutput, err error) string {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
@@ -50,18 +51,18 @@ func readAll(t *testing.T, output contracts.OperationOutput, err error) string {
 	return string(content)
 }
 
-func s3Config(t *testing.T) contracts.ConnectorConfig {
+func s3Config(t *testing.T) connector.Config {
 	t.Helper()
-	return contracts.ConnectorConfig{Instance: mustName(t, "bucket"), Kind: kindS3, Dir: t.TempDir(), Settings: contracts.PluginConfig{Settings: map[string]string{settingAccessKey: "AKID"}}}
+	return connector.Config{Instance: mustName(t, "bucket"), Kind: kindS3, Dir: t.TempDir(), Settings: contracts.PluginConfig{Settings: map[string]string{settingAccessKey: "AKID"}}}
 }
 
 func TestTheConnectorNeverReturnsTheSecretOfAKeyDrive(t *testing.T) {
 	fake := fakerclone.Install(t)
 	fake.Put(t, "bucket", "a.md", "x")
-	source := contracts.OperationCall{Target: mustName(t, "bucket"), Sources: map[string]io.Reader{paramFrom: strings.NewReader("y")}, MaxBytes: CopyBytes}
+	source := connector.OperationCall{Target: mustName(t, "bucket"), Sources: map[string]io.Reader{paramFrom: strings.NewReader("y")}, MaxBytes: CopyBytes}
 	source.Paths = pathCall(t, "bucket", "b.md", 0).Paths
 	connectortest.CheckConnectorKeepsSecrets(t, Connector(), s3Config(t),
-		connectortest.Invocation{Operation: operationLs, Call: contracts.OperationCall{Target: mustName(t, "bucket")}},
+		connectortest.Invocation{Operation: operationLs, Call: connector.OperationCall{Target: mustName(t, "bucket")}},
 		connectortest.Invocation{Operation: operationRead, Call: pathCall(t, "bucket", "a.md", CopyBytes)},
 		connectortest.Invocation{Operation: operationRead, Call: pathCall(t, "bucket", "missing.md", CopyBytes)},
 		connectortest.Invocation{Operation: operationWrite, Call: source},
@@ -91,7 +92,7 @@ func TestTheFailuresAreTheOnesTheHostTellsApart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	connectortest.CheckConnectorError(t, instance, connectortest.Invocation{Operation: operationRead, Call: pathCall(t, "bucket", "missing.md", CopyBytes)}, contracts.ErrConnectorNotFound)
+	connectortest.CheckConnectorError(t, instance, connectortest.Invocation{Operation: operationRead, Call: pathCall(t, "bucket", "missing.md", CopyBytes)}, connector.ErrNotFound)
 	t.Setenv(commandEnv, filepath.Join(t.TempDir(), "absent"))
 	unstarted, err := Connector().Build(t.Context(), s3Config(t), keptSecrets{settingSecret: "s"})
 	if err != nil {
@@ -99,7 +100,7 @@ func TestTheFailuresAreTheOnesTheHostTellsApart(t *testing.T) {
 	}
 	write := pathCall(t, "bucket", "a.md", CopyBytes)
 	write.Sources = map[string]io.Reader{paramFrom: strings.NewReader("y")}
-	connectortest.CheckConnectorError(t, unstarted, connectortest.Invocation{Operation: operationWrite, Call: write}, contracts.ErrConnectorUnsent)
+	connectortest.CheckConnectorError(t, unstarted, connectortest.Invocation{Operation: operationWrite, Call: write}, connector.ErrUnsent)
 }
 
 func TestRcloneRunsOnTheConnectorsOwnConfigWithoutTheOperatorsVariables(t *testing.T) {
@@ -177,7 +178,7 @@ func TestARemovalWaitsForTheRunThatMayRefreshAToken(t *testing.T) {
 	waitHold(t, hold)
 	removed := make(chan error, 1)
 	go func() {
-		removed <- forget(t.Context(), contracts.ConnectorConfig{Instance: mustName(t, "gdrive"), Kind: kindGoogleDrive, Dir: dir})
+		removed <- forget(t.Context(), connector.Config{Instance: mustName(t, "gdrive"), Kind: kindGoogleDrive, Dir: dir})
 	}()
 	select {
 	case err := <-removed:
@@ -248,10 +249,10 @@ func TestAReadOfAFolderIsRefused(t *testing.T) {
 	}
 }
 
-func linkedRun(t *testing.T, dir, name string, claim func() error, links *[]string) contracts.SignInRun {
+func linkedRun(t *testing.T, dir, name string, claim func() error, links *[]string) connector.SignInRun {
 	t.Helper()
-	return contracts.SignInRun{
-		Config: contracts.ConnectorConfig{Instance: mustName(t, name), Kind: kindDropbox, Dir: dir},
+	return connector.SignInRun{
+		Config: connector.Config{Instance: mustName(t, name), Kind: kindDropbox, Dir: dir},
 		Link:   func(link, note string) { *links = append(*links, link+" | "+note) },
 		Claim:  claim,
 		Text:   func(key string, _ map[string]any) string { return key },
@@ -337,17 +338,17 @@ func TestAProtonSignInKeepsThePasswordAndTheCodeOutOfArgv(t *testing.T) {
 	fake := fakerclone.Install(t)
 	dir := t.TempDir()
 	fake.Put(t, "pd", "notes.md", "x")
-	password, err := contracts.NewConnectorSecret("hunter2")
+	password, err := connector.NewSecret("hunter2")
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, err := contracts.NewConnectorSecret("246810")
+	code, err := connector.NewSecret("246810")
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := contracts.SignInRun{
-		Config:  contracts.ConnectorConfig{Instance: mustName(t, "pd"), Kind: kindProton, Dir: dir, Settings: contracts.PluginConfig{Settings: map[string]string{settingUsername: "alice"}}},
-		Secrets: map[string]contracts.ConnectorSecret{settingSecret: password, settingCode: code},
+	run := connector.SignInRun{
+		Config:  connector.Config{Instance: mustName(t, "pd"), Kind: kindProton, Dir: dir, Settings: contracts.PluginConfig{Settings: map[string]string{settingUsername: "alice"}}},
+		Secrets: map[string]connector.Secret{settingSecret: password, settingCode: code},
 		Claim:   func() error { return nil },
 	}
 	if grant, signInErr := protonSignIn(t.Context(), run); signInErr != nil || len(grant.Secrets) != 0 {
@@ -374,13 +375,13 @@ func TestAProtonSignInKeepsThePasswordAndTheCodeOutOfArgv(t *testing.T) {
 func TestAFailedProtonSignInRemovesItsRemote(t *testing.T) {
 	fake := fakerclone.Install(t)
 	dir := t.TempDir()
-	password, err := contracts.NewConnectorSecret("wrong")
+	password, err := connector.NewSecret("wrong")
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := contracts.SignInRun{
-		Config:  contracts.ConnectorConfig{Instance: mustName(t, "pd"), Kind: kindProton, Dir: dir, Settings: contracts.PluginConfig{Settings: map[string]string{settingUsername: "alice"}}},
-		Secrets: map[string]contracts.ConnectorSecret{settingSecret: password},
+	run := connector.SignInRun{
+		Config:  connector.Config{Instance: mustName(t, "pd"), Kind: kindProton, Dir: dir, Settings: contracts.PluginConfig{Settings: map[string]string{settingUsername: "alice"}}},
+		Secrets: map[string]connector.Secret{settingSecret: password},
 		Claim:   func() error { return nil },
 	}
 	if _, err := protonSignIn(t.Context(), run); err == nil {

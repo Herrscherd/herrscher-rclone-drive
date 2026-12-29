@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 //go:embed locales
@@ -32,7 +32,7 @@ type listing struct {
 	Truncated bool `json:"truncated"`
 }
 
-func listText(view contracts.TextView) (string, error) {
+func listText(view connector.TextView) (string, error) {
 	var items []Item
 	if err := json.Unmarshal(view.Data, &items); err != nil {
 		return "", err
