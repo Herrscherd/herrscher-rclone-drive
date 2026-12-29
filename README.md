@@ -42,7 +42,8 @@ A drive can offer one folder to the peers of herrscher, named by `--peer-folder`
 (for example `Herrscher/Deposits`). The folder is a relative path inside the
 drive: no leading slash, no `..`, no `.`, no empty segment, no backslash. A drive
 without a peer folder offers nothing, and every peer deposit into it is refused.
-A wrong peer folder is refused when the drive is built.
+A wrong peer folder is refused each time a peer asks for the drive; `ls`, `read`
+and `write` do not look at it.
 
 A peer deposit writes one new file into a folder of the offered folder:
 
@@ -59,6 +60,8 @@ A peer deposit writes one new file into a folder of the offered folder:
   same name between the check and the upload is not protected;
 - on Google Drive the plugin passes `RCLONE_DRIVE_SKIP_SHORTCUTS=true`, so
   shortcuts are skipped and a deposit cannot follow one out of the offered folder.
+  A shortcut with the name of the deposited file is not seen either: it stays as it
+  is, next to the new file of the same name.
 
 ## Desktop interface
 

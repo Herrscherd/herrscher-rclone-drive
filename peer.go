@@ -21,11 +21,6 @@ const (
 	skipShortcutsEnv  = "RCLONE_DRIVE_SKIP_SHORTCUTS=true"
 )
 
-var (
-	errContentSize     = errors.New("the content does not hold the size announced: nothing was sent")
-	errDepositTooLarge = errors.New("the file is larger than a deposit may be: nothing was sent")
-)
-
 var _ driveapi.Depositor = (*peerDrive)(nil)
 
 type peerDrive struct {
@@ -48,14 +43,6 @@ func peer(ctx context.Context, config connector.Config, secrets connector.Secret
 	}
 	lock := filepath.Join(config.Dir, depositLockPrefix+config.Instance.String()+depositLockSuffix)
 	return &peerDrive{drive: drive, offered: offered.String(), lock: lock}, nil
-}
-
-func checkPeerFolder(config connector.Config) error {
-	if config.Settings.Get(settingPeerFolder) == "" {
-		return nil
-	}
-	_, err := offeredFolder(config)
-	return err
 }
 
 func offeredFolder(config connector.Config) (driveapi.Folder, error) {
@@ -106,6 +93,9 @@ func uploadFailure(started bool, cause error) error {
 }
 
 func wholeContent(deposit driveapi.Deposit) ([]byte, error) {
+	if deposit.Content() == nil {
+		return nil, driveapi.ErrInvalidDeposit
+	}
 	if deposit.Size() > CopyBytes {
 		return nil, errDepositTooLarge
 	}

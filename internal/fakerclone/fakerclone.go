@@ -111,6 +111,12 @@ func (r Rclone) Fail(tb testing.TB) {
 	tb.Setenv("FAKE_RCLONE_FAIL", "1")
 }
 
+// FailStat makes every lsjson --stat of an item called name fail for another reason than its absence.
+func (r Rclone) FailStat(tb testing.TB, name string) {
+	tb.Helper()
+	tb.Setenv("FAKE_RCLONE_STAT_FAIL", name)
+}
+
 // HoldReads installs a hold on the cat runs of the fake.
 func (r Rclone) HoldReads(tb testing.TB) Hold {
 	tb.Helper()

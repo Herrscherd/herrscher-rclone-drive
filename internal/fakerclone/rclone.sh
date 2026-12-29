@@ -49,6 +49,10 @@ case "$cmd" in
 version) echo "rclone v1.75.1-fake" ;;
 lsjson)
 	if [ "$stat" = 1 ]; then
+		if [ -n "$FAKE_RCLONE_STAT_FAIL" ] && [ "$(basename "$path")" = "$FAKE_RCLONE_STAT_FAIL" ]; then
+			echo "2026/01/01 00:00:00 ERROR : quota exceeded" >&2
+			exit 1
+		fi
 		if [ -d "$path" ]; then
 			printf '{"Path":"","Name":"","Size":-1,"IsDir":true}\n'
 		elif [ -f "$path" ]; then

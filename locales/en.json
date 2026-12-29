@@ -115,6 +115,16 @@
     "other": "Two factor code (empty when the account has none)"
   },
   {
+    "id": "rclonedrive.error.content_size",
+    "description": "Error for a deposit whose content is not the size announced",
+    "other": "the content does not hold the size announced: nothing was sent"
+  },
+  {
+    "id": "rclonedrive.error.deposit_too_large",
+    "description": "Error for a deposit past the size a peer may put",
+    "other": "the file is larger than the 64 MiB a deposit may hold: nothing was sent"
+  },
+  {
     "id": "rclonedrive.ls.empty",
     "description": "Reply of drive ls on an empty folder",
     "other": "{{.Drive}}:{{.Path}} is empty."

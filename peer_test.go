@@ -2,6 +2,8 @@ package rclonedrive
 
 import (
 	"errors"
+	"maps"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-rclone-drive/driveapi"
@@ -35,19 +37,6 @@ func TestAPeerIsRefusedWithoutAnOfferedFolder(t *testing.T) {
 	}
 }
 
-func TestAPeerFolderIsAPathInsideTheDrive(t *testing.T) {
-	for _, raw := range []string{"/abs", "../up", "Depot/../../x", `a\b`, "a//b"} {
-		config := connector.Config{Kind: kindS3, Settings: contracts.PluginConfig{Settings: map[string]string{settingPeerFolder: raw}}}
-		if err := checkPeerFolder(config); !errors.Is(err, driveapi.ErrInvalidFolder) {
-			t.Errorf("peer-folder %q: err = %v, want ErrInvalidFolder", raw, err)
-		}
-	}
-	config := connector.Config{Kind: kindS3, Settings: contracts.PluginConfig{Settings: map[string]string{settingPeerFolder: "Depot/Partage"}}}
-	if err := checkPeerFolder(config); err != nil {
-		t.Fatalf("peer-folder Depot/Partage: err = %v, want none", err)
-	}
-}
-
 func TestAnUploadThatNeverStartedIsUnsentAndAStartedOneIsUnknown(t *testing.T) {
 	cause := errors.New("the upload failed")
 	for _, tc := range []struct {
@@ -65,5 +54,38 @@ func TestAnUploadThatNeverStartedIsUnsentAndAStartedOneIsUnknown(t *testing.T) {
 				t.Fatalf("err = %v, want %v, its cause and not %v", err, tc.want, tc.absent)
 			}
 		})
+	}
+}
+
+func TestAWrongPeerFolderStopsThePeerAndNothingElse(t *testing.T) {
+	for _, raw := range []string{"/abs", "../up", "Depot/../../x", `a\b`, "a//b"} {
+		config := connector.Config{Kind: kindGoogleDrive, Settings: contracts.PluginConfig{Settings: map[string]string{settingPeerFolder: raw}}}
+		if _, err := peer(t.Context(), config, nil); !errors.Is(err, driveapi.ErrInvalidFolder) {
+			t.Errorf("peer-folder %q: err = %v, want ErrInvalidFolder", raw, err)
+		}
+		if _, err := build(t.Context(), config, nil); err != nil {
+			t.Errorf("peer-folder %q: the operations are refused with %v", raw, err)
+		}
+	}
+}
+
+func TestThePeerFolderNeverReachesTheRcloneConfiguration(t *testing.T) {
+	const offered = "Depot-of-the-peers"
+	settings := map[string]string{settingPeerFolder: offered, settingAccessKey: "AKID", settingAccount: "account", settingRegion: "region", settingUsername: "someone"}
+	typed := maps.Clone(settings)
+	typed[rcloneTypeSetting] = kindS3
+	configs := []connector.Config{{Kind: kindS3, Settings: contracts.PluginConfig{Settings: typed}}}
+	for _, kind := range kinds() {
+		configs = append(configs, connector.Config{Kind: kind.Name, Settings: contracts.PluginConfig{Settings: settings}})
+	}
+	for _, config := range configs {
+		config.Instance = mustName(t, "drive")
+		drive, err := build(t.Context(), config, keptSecrets{settingSecret: "topsecret"})
+		if err != nil {
+			t.Fatalf("%s: %v", config.Kind, err)
+		}
+		if env := strings.Join(drive.runner.env, "\n"); strings.Contains(env, offered) {
+			t.Errorf("%s: the configuration of rclone holds the peer folder:\n%s", config.Kind, env)
+		}
 	}
 }

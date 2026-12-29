@@ -3,9 +3,11 @@
 package rclonedrive
 
 import (
+	"context"
 	"errors"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -65,14 +67,6 @@ func waitUntil(t *testing.T, ready func() bool) {
 			t.Fatal("timed out waiting for the fake rclone")
 		}
 		time.Sleep(10 * time.Millisecond)
-	}
-}
-
-func TestWithoutAPeerFolderEveryPeerIsRefused(t *testing.T) {
-	fakerclone.Install(t)
-	_, err := peer(t.Context(), s3Config(t), keptSecrets{settingSecret: "topsecret"})
-	if !errors.Is(err, driveapi.ErrNoOfferedFolder) {
-		t.Fatalf("peer without peer-folder: err = %v, want ErrNoOfferedFolder", err)
 	}
 }
 
@@ -142,44 +136,7 @@ func TestADepositNeverCreatesTheFolder(t *testing.T) {
 	}
 }
 
-func TestTwoSimultaneousDepositsOfOneNameYieldOneSuccessAndOneRefusal(t *testing.T) {
-	fake := fakerclone.Install(t)
-	fake.Put(t, "bucket", peerTestFolder+"/Dossier/keep.md", "")
-	hold := fake.HoldWrites(t)
-	depositor := depositorOf(t, peerS3Config(t))
-	first := newDeposit(t, "Dossier", "a.md", "one")
-	second := newDeposit(t, "Dossier", "a.md", "two")
-	results := make(chan error, 2)
-
-	go func() {
-		_, err := depositor.Deposit(t.Context(), first)
-		results <- err
-	}()
-	waitUntil(t, hold.Started)
-	go func() {
-		_, err := depositor.Deposit(t.Context(), second)
-		results <- err
-	}()
-	time.Sleep(300 * time.Millisecond)
-	hold.Release(t)
-
-	successes, refusals := 0, 0
-	for range 2 {
-		switch err := <-results; {
-		case err == nil:
-			successes++
-		case errors.Is(err, driveapi.ErrFileExists):
-			refusals++
-		default:
-			t.Fatalf("unexpected error: %v", err)
-		}
-	}
-	if successes != 1 || refusals != 1 {
-		t.Fatalf("successes = %d, refusals = %d; want 1 and 1", successes, refusals)
-	}
-}
-
-func TestADriveOutOfReachIsUnsentAndABrokenUploadIsUnknown(t *testing.T) {
+func TestADriveOutOfReachIsUnsentAndABrokenUploadIsUnknownWithoutTheSecret(t *testing.T) {
 	fake := fakerclone.Install(t)
 	fake.Put(t, "bucket", peerTestFolder+"/Dossier/keep.md", "")
 	t.Setenv(commandEnv, filepath.Join(t.TempDir(), "absent"))
@@ -192,9 +149,15 @@ func TestADriveOutOfReachIsUnsentAndABrokenUploadIsUnknown(t *testing.T) {
 	if !errors.Is(err, connector.ErrUnsent) || errors.Is(err, driveapi.ErrOutcomeUnknown) {
 		t.Fatalf("before the start: err = %v, want unsent and not unknown", err)
 	}
+	if strings.Contains(err.Error(), "topsecret") {
+		t.Fatalf("before the start: the error holds the secret: %v", err)
+	}
 	_, err = started.Deposit(t.Context(), newDeposit(t, "Dossier", "b.md", "x"))
 	if !errors.Is(err, driveapi.ErrOutcomeUnknown) || errors.Is(err, connector.ErrUnsent) {
 		t.Fatalf("after the start: err = %v, want outcome unknown and not unsent", err)
+	}
+	if strings.Contains(err.Error(), "topsecret") {
+		t.Fatalf("after the start: the error holds the secret: %v", err)
 	}
 }
 
@@ -258,25 +221,80 @@ func TestTheShortcutOptionReachesRcloneOnGoogleDrive(t *testing.T) {
 	}
 }
 
-func TestTheSecretOfAKeyDriveNeverAppearsInADepositError(t *testing.T) {
+func TestADepositWaitsForTheOneUnderWay(t *testing.T) {
 	fake := fakerclone.Install(t)
 	fake.Put(t, "bucket", peerTestFolder+"/Dossier/keep.md", "")
-	t.Setenv(commandEnv, filepath.Join(t.TempDir(), "absent"))
-	unstarted := depositorOf(t, peerS3Config(t))
-	t.Setenv(commandEnv, fake.Command)
-	started := depositorOf(t, peerS3Config(t))
-	fake.Fail(t)
+	hold := fake.HoldWrites(t)
+	depositor := depositorOf(t, peerS3Config(t))
+	first := newDeposit(t, "Dossier", "a.md", "one")
+	result := make(chan error, 1)
+	go func() {
+		_, err := depositor.Deposit(t.Context(), first)
+		result <- err
+	}()
+	waitUntil(t, hold.Started)
+	before := len(fake.Runs(t))
 
-	for _, deposit := range []struct {
-		depositor driveapi.Depositor
-		name      string
-	}{{unstarted, "a.md"}, {started, "b.md"}} {
-		_, err := deposit.depositor.Deposit(t.Context(), newDeposit(t, "Dossier", deposit.name, "x"))
-		if err == nil {
-			t.Fatal("a refused deposit returned no error")
-		}
-		if strings.Contains(err.Error(), "topsecret") {
-			t.Fatalf("the error holds the secret: %v", err)
-		}
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	_, err := depositor.Deposit(ctx, newDeposit(t, "Dossier", "a.md", "two"))
+	if !errors.Is(err, context.DeadlineExceeded) || !errors.Is(err, connector.ErrUnsent) {
+		t.Fatalf("deposit given up while another runs: err = %v, want the deadline before anything was sent", err)
+	}
+	if after := len(fake.Runs(t)); after != before {
+		t.Fatalf("rclone wrote %d lines for the waiting deposit, want none", after-before)
+	}
+	hold.Release(t)
+	if err := <-result; err != nil {
+		t.Fatalf("first deposit: %v", err)
+	}
+	if got := fake.Get(t, "bucket", peerTestFolder+"/Dossier/a.md"); got != "one" {
+		t.Fatalf("the file holds %q, want the first content", got)
+	}
+}
+
+func TestAFileThatCannotBeCheckedIsNeverOverwritten(t *testing.T) {
+	fake := fakerclone.Install(t)
+	fake.Put(t, "bucket", peerTestFolder+"/Dossier/a.md", "one")
+	depositor := depositorOf(t, peerS3Config(t))
+	fake.FailStat(t, "a.md")
+
+	_, err := depositor.Deposit(t.Context(), newDeposit(t, "Dossier", "a.md", "two"))
+	if !errors.Is(err, connector.ErrUnsent) || errors.Is(err, driveapi.ErrFileExists) || errors.Is(err, ErrNoSuchFile) {
+		t.Fatalf("err = %v, want the failure of the check before anything was sent", err)
+	}
+	if got := fake.Get(t, "bucket", peerTestFolder+"/Dossier/a.md"); got != "one" {
+		t.Fatalf("the file holds %q, want the first content", got)
+	}
+}
+
+func TestTheZeroDepositIsRefusedBeforeRclone(t *testing.T) {
+	fake := fakerclone.Install(t)
+	depositor := depositorOf(t, peerS3Config(t))
+
+	_, err := depositor.Deposit(t.Context(), driveapi.Deposit{})
+	if !errors.Is(err, driveapi.ErrInvalidDeposit) || !errors.Is(err, connector.ErrUnsent) {
+		t.Fatalf("err = %v, want ErrInvalidDeposit before anything was sent", err)
+	}
+	if runs := fake.Runs(t); len(runs) != 0 {
+		t.Fatalf("rclone ran for the zero deposit: %v", runs)
+	}
+}
+
+func TestANameIsHandedToRcloneAsItIs(t *testing.T) {
+	folder := "-d{a}:*[x] "
+	for _, name := range []string{"a:b.md", "*.md", "{x,y}.md", "-dash.md", "end "} {
+		t.Run(name, func(t *testing.T) {
+			fake := fakerclone.Install(t)
+			fake.Put(t, "bucket", peerTestFolder+"/"+folder+"/keep.md", "")
+			depositor := depositorOf(t, peerS3Config(t))
+			if _, err := depositor.Deposit(t.Context(), newDeposit(t, folder, name, "")); err != nil {
+				t.Fatal(err)
+			}
+			want := "rcat --size 0 -- bucket:" + peerTestFolder + "/" + folder + "/" + name
+			if !slices.ContainsFunc(fake.Runs(t), func(run string) bool { return strings.HasSuffix(run, want) }) {
+				t.Fatalf("rclone runs = %q, want one that ends with %q", fake.Runs(t), want)
+			}
+		})
 	}
 }

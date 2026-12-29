@@ -128,9 +128,6 @@ func (r *remote) location(path connector.ScopedPath) string {
 }
 
 func build(ctx context.Context, config connector.Config, secrets connector.Secrets) (*remote, error) {
-	if err := checkPeerFolder(config); err != nil {
-		return nil, err
-	}
 	runner := NewRclone(config.Dir)
 	name := config.Instance.String()
 	if !keyKind(config.Kind) {

@@ -115,6 +115,16 @@
     "other": "Code à deux facteurs (vide si le compte n'en a pas)"
   },
   {
+    "id": "rclonedrive.error.content_size",
+    "description": "Error for a deposit whose content is not the size announced",
+    "other": "le contenu n'a pas la taille annoncée : rien n'a été envoyé"
+  },
+  {
+    "id": "rclonedrive.error.deposit_too_large",
+    "description": "Error for a deposit past the size a peer may put",
+    "other": "le fichier dépasse les 64 Mio d'un dépôt : rien n'a été envoyé"
+  },
+  {
     "id": "rclonedrive.ls.empty",
     "description": "Reply of drive ls on an empty folder",
     "other": "{{.Drive}}:{{.Path}} est vide."
