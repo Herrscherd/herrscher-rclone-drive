@@ -39,13 +39,15 @@ func peer(ctx context.Context, config connector.Config, secrets connector.Secret
 	if err != nil {
 		return nil, err
 	}
-	var sharer driveapi.Sharer = unsupportedShare{}
 	if config.Kind == kindGoogleDrive {
 		drive.runner = drive.runner.With([]string{skipShortcutsEnv})
-		sharer = &peerShare{drive: drive, offered: offered.String(), endpoint: gdrive.DefaultEndpoint}
 	}
 	lock := filepath.Join(config.Dir, depositLockPrefix+config.Instance.String()+depositLockSuffix)
-	return &peerValue{peerDrive: &peerDrive{drive: drive, offered: offered.String(), lock: lock}, Sharer: sharer}, nil
+	depositor := &peerDrive{drive: drive, offered: offered.String(), lock: lock}
+	if config.Kind != kindGoogleDrive {
+		return depositor, nil
+	}
+	return &sharingPeer{peerDrive: depositor, peerShare: &peerShare{drive: drive, offered: offered.String(), endpoint: gdrive.DefaultEndpoint}}, nil
 }
 
 func offeredFolder(config connector.Config) (driveapi.Folder, error) {

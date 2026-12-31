@@ -67,7 +67,7 @@ A peer deposit writes one new file into a folder of the offered folder:
 
 A Google Drive can share one file of its offered folder with named addresses,
 read only. The share goes through the `driveapi` sharing interface; the other
-kinds refuse it before any call is made.
+kinds do not offer that interface, so a peer knows it before it deposits a file.
 
 - The file is named by its path relative to the offered folder. A folder, a file
   without a Drive id, or a path outside the offered folder is refused, and nothing
