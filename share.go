@@ -56,19 +56,9 @@ type peerShare struct {
 	endpoint string
 }
 
-type unsupportedShare struct{}
-
-func (unsupportedShare) Share(context.Context, driveapi.ShareRequest) (driveapi.Shared, error) {
-	return driveapi.Shared{}, driveapi.ErrSharingUnsupported
-}
-
-func (unsupportedShare) Unshare(context.Context, driveapi.Shared) error {
-	return driveapi.ErrSharingUnsupported
-}
-
-type peerValue struct {
+type sharingPeer struct {
 	*peerDrive
-	driveapi.Sharer
+	*peerShare
 }
 
 func (s *peerShare) Share(ctx context.Context, request driveapi.ShareRequest) (driveapi.Shared, error) {

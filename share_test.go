@@ -16,26 +16,18 @@ import (
 	"github.com/Herrscherd/herrscher-rclone-drive/internal/gdrive"
 )
 
-func TestOnlyAGoogleDriveSharesAndTheOtherKindsRefuseBeforeAnyCall(t *testing.T) {
+func TestADriveThatCannotShareOffersDepositsOnly(t *testing.T) {
 	for _, kind := range []string{kindS3, kindR2, kindDropbox, kindOneDrive, kindProton} {
 		config := connector.Config{Kind: kind, Settings: peerSettings(kind)}
 		value, err := peer(t.Context(), config, keptSecrets{settingSecret: "topsecret"})
 		if err != nil {
 			t.Fatalf("%s: %v", kind, err)
 		}
-		sharer, ok := value.(driveapi.Sharer)
-		if !ok {
-			t.Fatalf("%s: peer = %T, want a driveapi.Sharer", kind, value)
+		if _, ok := value.(driveapi.Depositor); !ok {
+			t.Errorf("%s: peer = %T, want a driveapi.Depositor", kind, value)
 		}
-		request, err := driveapi.ParseShareRequest(driveapi.StoredFile{Ref: "Depot/a.md"}, []string{"bob@example.test"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := sharer.Share(t.Context(), request); !errors.Is(err, driveapi.ErrSharingUnsupported) {
-			t.Errorf("%s: Share err = %v, want ErrSharingUnsupported", kind, err)
-		}
-		if err := sharer.Unshare(t.Context(), driveapi.Shared{File: driveapi.StoredFile{Ref: "Depot/a.md"}}); !errors.Is(err, driveapi.ErrSharingUnsupported) {
-			t.Errorf("%s: Unshare err = %v, want ErrSharingUnsupported", kind, err)
+		if _, ok := value.(driveapi.Sharer); ok {
+			t.Errorf("%s: peer = %T offers to share, want no driveapi.Sharer", kind, value)
 		}
 	}
 }
